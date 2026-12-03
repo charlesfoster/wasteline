@@ -3,7 +3,7 @@ name: Freyja update
 # open a PR (branch bot/freyja-<version>) that bumps every pin (bin/bump_freyja.py) and refreshes the
 # container digest lock (bin/lock_containers.py). Same-major bumps get auto-merge enabled and merge
 # only after the required checks pass; a new MAJOR version stays open with the `needs-review` label.
-# Setup (secret BOT_TOKEN, branch protection, auto-merge): docs/ci.md.
+# Needs: Actions secret BOT_TOKEN (fine-grained token), "Allow auto-merge", branch protection on main.
 on:
   schedule:
     - cron: "17 5 * * *"
@@ -74,7 +74,7 @@ jobs:
       - name: Refuse to continue without BOT_TOKEN
         if: steps.check.outputs.update == 'true' && env.HAS_BOT_TOKEN != 'true'
         run: |
-          echo "::error::A newer Freyja is available but the BOT_TOKEN secret is not set (see docs/ci.md)"
+          echo "::error::A newer Freyja is available but the BOT_TOKEN repository secret is not set"
           exit 1
 
       - name: Rewrite all Freyja pins

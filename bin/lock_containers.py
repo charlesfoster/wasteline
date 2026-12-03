@@ -9,7 +9,7 @@ registry digest with a read-only manifest HEAD request, and writes `conf/contain
         withName: 'FREYJA_DEMIX' { container = 'quay.io/biocontainers/freyja@sha256:...' } // pin: ...
     }
 
-The file is loaded by `-profile locked` (snippet in docs/ci.md). Multi-arch images record the
+The file is loaded by `-profile locked` (see docs/usage.md). Multi-arch images record the
 manifest-LIST digest (whatever `Docker-Content-Digest` the tag resolves to).
 
     --update   (re)write the lock. Digests of unchanged pins are reused; only new/changed pins are

@@ -1297,7 +1297,7 @@ def build_header(run_info, mode):
     freyja_data = run_info.get("freyja_data") if isinstance(run_info, dict) else None
     freyja_data = freyja_data if isinstance(freyja_data, dict) else {}
     nextflow = first_of(run_info, ("nextflow_version", "nextflow.version", "nextflow"))
-    return {
+    header = {
         "pipeline_name": first_of(run_info, ("pipeline_name", "pipeline.name")) or "wasteline",
         "pipeline_version": first_of(run_info, ("pipeline_version", "pipeline.version")),
         "git_commit": first_of(run_info, GIT_KEYS),
@@ -1309,6 +1309,8 @@ def build_header(run_info, mode):
         "barcode_source": freyja_data.get("source"),
         "barcode_sha256": freyja_data.get("barcodes_sha256"),
         "pathogen": freyja_data.get("pathogen"),
+        # the target of a --panel run (run_info.target; the pathogen name for a single-target run, null in old results)
+        "target": run_info.get("target") if isinstance(run_info.get("target"), str) else None,
         # library protocol (PLAN D13): older run_info files have none (= amplicon)
         "protocol": first_of(run_info, ("protocol", "params.protocol")),
         "primer_trimming": run_info.get("primer_trimming"),
@@ -1318,6 +1320,11 @@ def build_header(run_info, mode):
         "run_started": first_of(run_info, ("start", "run_started", "timestamp.start")),
         "run_info_generated": first_of(run_info, ("provenance_generated", "generated")),
     }
+    # a report of a --panel run only (the key is absent otherwise, so single-target report_data.json is unchanged):
+    # the panel's file name (never its path); the template adds the target to the subtitle and a link to ../overview.html
+    if isinstance(run_info.get("panel"), str) and run_info["panel"]:
+        header["panel"] = _basename(run_info["panel"])
+    return header
 
 
 def build_params_summary(run_info):

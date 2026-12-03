@@ -22,6 +22,7 @@ lint:
     - custom_config
     - params.custom_config_version
     - params.custom_config_base
+    - manifest.version # dev and main share one version, no dev suffix
   multiqc_config: false # MultiQC is not used (own HTML report, PLAN section 7)
   files_exist:
     - CODE_OF_CONDUCT.md
@@ -34,9 +35,16 @@ lint:
     - conf/igenomes.config
     - conf/igenomes_ignored.config
     - assets/multiqc_config.yml
+    - .github/workflows/branch.yml # CI is slimmed to ci.yml + freyja-update.yml
+    - .github/workflows/linting.yml
+    - .github/workflows/nf-test.yml
+    - .github/workflows/pr-comment.yml
+    - .github/actions/get-shards/action.yml
+    - .github/actions/nf-test/action.yml
   included_configs: false
   template_strings:
     - assets/templates/report.html.j2 # Jinja2 report template, not nf-core template residue
+    - assets/templates/overview.html.j2 # Jinja2 panel overview template
 
 template:
   org: charlesfoster
@@ -44,7 +52,7 @@ template:
   description: Wastewater SARS-CoV-2 lineage abundance pipeline (Illumina amplicon,
     Freyja)
   author: Charles Foster
-  version: 0.1.0
+  version: 0.2.0
   force: true
   skip_features:
     - nf_core_configs
