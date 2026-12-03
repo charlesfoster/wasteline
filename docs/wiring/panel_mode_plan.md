@@ -96,5 +96,5 @@ totals exclude other targets' reads; primer scheme names are pathogen-specific (
 ## Decisions for the user
 
 1. Go with B (no single combined report, a second mapping)? 2. Keep the starting thresholds (100 fragments, 5 % breadth, 5 % fraction) and
-calibrate on real samples? 3. Should `trace` samples stay out of the per-target runs (default) or be included? 4. Flu panel = H1N1 + H3N2 +
-H5Nx + B/Vic (HA only)? Whole-genome capture or amplicon? 5. Phase 3 (`--skip_demix`) wanted later?
+   calibrate on real samples? 3. Should `trace` samples stay out of the per-target runs (default) or be included? 4. Flu panel = H1N1 + H3N2 +
+   H5Nx + B/Vic (HA only)? Whole-genome capture or amplicon? 5. Phase 3 (`--skip_demix`) wanted later?

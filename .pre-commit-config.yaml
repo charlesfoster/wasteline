@@ -15,7 +15,13 @@ repos:
               .*ro-crate-metadata.json$|
               modules/(?!local/).*|
               subworkflows/(?!local/).*|
-              .*\.snap$
+              .*\.snap$|
+              pixi\.lock$|
+              assets/references/.*|
+              assets/primer_schemes/.*|
+              docs/example_report\.html$|
+              tests/fixtures/.*|
+              tests/data[^/]*/.*
           )$
       - id: end-of-file-fixer
         exclude: |
@@ -23,7 +29,13 @@ repos:
               .*ro-crate-metadata.json$|
               modules/(?!local/).*|
               subworkflows/(?!local/).*|
-              .*\.snap$
+              .*\.snap$|
+              pixi\.lock$|
+              assets/references/.*|
+              assets/primer_schemes/.*|
+              docs/example_report\.html$|
+              tests/fixtures/.*|
+              tests/data[^/]*/.*
           )$
       - id: check-added-large-files
         args: [--maxkb=5000]
