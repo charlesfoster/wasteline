@@ -8,7 +8,7 @@ information away when Freyja only demixes HA, and (b) runs whose samples contain
 
 One run = one pathogen = one single-sequence reference (`params.pathogen`, `params.fasta`). Reads are mapped once to that reference,
 and everything downstream (primer trimming, Freyja variants/demix, depth QC, amplicon coverage, consensus, aggregates, plots, summaries,
-report) assumes one contig and one Freyja dataset. D20 already moved the *library* settings (protocol, primer scheme) into `meta` per
+report) assumes one contig and one Freyja dataset. D20 already moved the _library_ settings (protocol, primer scheme) into `meta` per
 sample; D22-D24 made the reference/pathogen a per-run profile.
 
 ## Concepts

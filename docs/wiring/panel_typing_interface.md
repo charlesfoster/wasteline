@@ -19,8 +19,9 @@ targets is read once per target).
 
 **<id>.panel_stats.tsv** (PANEL_ASSIGN): `sample, target, fragments, ambiguous_fragments, aligned_bases, mean_mapq, breadth_pct, mean_depth,
 panel_fragments`; one row per target of the panel (zeros when nothing mapped), numbers on the target's MARKER contigs only.
-- A *fragment* = all mapped primary alignments of one read name (secondary/supplementary dropped with `-F 0x900`; the BAM is collated here).
-- Assigned to target T only if every mapped primary alignment of it is on contigs of T with MAPQ >= `min_mapq`; otherwise *ambiguous*. Both
+
+- A _fragment_ = all mapped primary alignments of one read name (secondary/supplementary dropped with `-F 0x900`; the BAM is collated here).
+- Assigned to target T only if every mapped primary alignment of it is on contigs of T with MAPQ >= `min_mapq`; otherwise _ambiguous_. Both
   counts are per target and only for fragments with at least one primary alignment on that target's marker contig; `aligned_bases` (M/=/X) and
   `mean_mapq` come from the marker-contig alignments of assigned fragments.
 - `breadth_pct` / `mean_depth`: `samtools coverage` over the assigned marker-contig records only (so ambiguous fragments add no depth),
@@ -30,6 +31,7 @@ panel_fragments`; one row per target of the panel (zeros when nothing mapped), n
 **<id>.targets.tsv** (PANEL_CALL), one row per panel target in panel order, never empty, columns exactly:
 `sample, sample_type, target, family, status, reason, sample_status, mixed, secondary_targets, fragments, ambiguous_fragments,
 fraction_of_family, breadth_pct, mean_depth, mean_mapq, second_target, margin, rescue, analysed`.
+
 - Within a family targets are ranked by fragments, aligned bases, breadth, then name. `fraction_of_family` = fragments / family fragments (0-1).
 - `status`: `detected` = fragments >= min_fragments AND breadth_pct >= min_breadth_pct AND (rank 1 in its family OR share >= family_share_pct);
   `trace` = >= 1 fragment but not detected, `reason` lists the failed floors joined by `;`: `low_fragments(37<100)`, `low_breadth(2.10<5)`,
@@ -44,12 +46,12 @@ fraction_of_family, breadth_pct, mean_depth, mean_mapq, second_target, margin, r
 
 ## Processes (channels)
 
-| process | input | output |
-| --- | --- | --- |
-| PANEL_PREPARE | `path panel_resolved`, `path fastas` (all FASTAs, flat, unique file names) | `fasta` (panel.fasta), `contig_map` (contig_map.tsv). Run-level, no meta |
-| PANEL_ASSIGN | `tuple val(meta), path(bam)` (panel-mapped, any order), `path contig_map`, `val min_mapq` | `stats` = `[meta, <id>.panel_stats.tsv]` |
-| PANEL_CALL | `tuple val(meta), path(stats)`, `path contig_map`, `val min_fragments`, `val min_breadth_pct`, `val family_share_pct` | `targets` = `[meta, <id>.targets.tsv]`; `meta.sample_type` (default `sample`) goes into the table |
-| PANEL_SPLIT | `tuple val(meta), path(bam)` (any order), `path contig_map`, `val target` | `counted` = `[meta, <id>.bam, <id>.bam.bai, <id>.mapped_reads.txt]`, same shape as `BAM_MAPPED_READS.out.counted` |
+| process       | input                                                                                                                 | output                                                                                                            |
+| ------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| PANEL_PREPARE | `path panel_resolved`, `path fastas` (all FASTAs, flat, unique file names)                                            | `fasta` (panel.fasta), `contig_map` (contig_map.tsv). Run-level, no meta                                          |
+| PANEL_ASSIGN  | `tuple val(meta), path(bam)` (panel-mapped, any order), `path contig_map`, `val min_mapq`                             | `stats` = `[meta, <id>.panel_stats.tsv]`                                                                          |
+| PANEL_CALL    | `tuple val(meta), path(stats)`, `path contig_map`, `val min_fragments`, `val min_breadth_pct`, `val family_share_pct` | `targets` = `[meta, <id>.targets.tsv]`; `meta.sample_type` (default `sample`) goes into the table                 |
+| PANEL_SPLIT   | `tuple val(meta), path(bam)` (any order), `path contig_map`, `val target`                                             | `counted` = `[meta, <id>.bam, <id>.bam.bai, <id>.mapped_reads.txt]`, same shape as `BAM_MAPPED_READS.out.counted` |
 
 All have `topic: versions` tuples and a `stub:` block; the file prefix is `task.ext.prefix ?: meta.id`. The count file is always
 `${meta.id}.mapped_reads.txt`. Containers: PREPARE/CALL reuse `python:3.12.12`, ASSIGN/SPLIT the `htslib_samtools:1.24` image (pins and
@@ -81,6 +83,7 @@ real `samtools 1.24` container: stats H1 100 fragments / 1 ambiguous / 20000 bas
 barrier and cuts one BAM per analysed (sample, target) pair. U3 calls it from `workflows/wasteline.nf`.
 
 **take**
+
 - `ch_reads`: `[ meta, reads ]` after FASTP. `meta.id` and `meta.sample_type` are used; `collection_date`, `site`, `viral_load` are copied into the per-target
   meta. The sample's library cells come from `meta.protocol_cell` (or, failing that, `meta.protocol`) and `meta.primer_scheme_cell`: the RAW samplesheet
   cells (null = the run defaults). The resolved `meta.primer_scheme` / `primer_bed` of a pre-split meta are NOT reused, because they depend on the target;
@@ -102,6 +105,7 @@ controls is rewritten accordingly (a negative control that is detected for a tar
 negative-control-only detections).
 
 **emit**
+
 - `mapped`: `[ meta_t, bam, bai, mapped_reads.txt ]` (PANEL_SPLIT.out.counted), one per analysed pair. `meta_t` = `sampleMeta(...)`, so `meta.target`,
   `meta.key` (`<id>__<target>`), the library settings (protocol, primer_trimming, duplicates, primer_scheme, primer_bed) are set. BAM contigs carry the target's
   original names.

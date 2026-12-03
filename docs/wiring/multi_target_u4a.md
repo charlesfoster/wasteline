@@ -7,13 +7,13 @@ Branch `feature/multi-target-in-pipeline`. Follows `multi_target_s2_plan.md` (U4
 Run-level steps run once per target, for panels and for normal runs (a normal run is a panel of one: `summary_sub` is `''`, so
 layout, names and values are unchanged):
 
-| Step | Input grouping | Output |
-| --- | --- | --- |
-| `FREYJA_AGGREGATE_PLOT`, `FREYJA_AGGREGATE_CONTROLS` | `.demix` files of the target (`groupSamples`, sorted by sample ID) | `summary<sub>/freyja_aggregated*.tsv`, plots |
-| `FILTER_AGGREGATED` | aggregate joined to the target's `demix_status.tsv` on the key | (feeds the U4b steps) |
-| `QC_CONCAT`, `CONSENSUS_STATS_CONCAT`, `CONSENSUS_CONCAT`, `MUTATIONS_OF_INTEREST_CONCAT` | per-sample files of the target (`groupByTarget`, sorted by name) | `summary<sub>/qc_summary.tsv`, `amplicon_coverage.tsv`, `consensus_stats.tsv`, `consensus_genomes.fasta`, `mutations_of_interest.tsv` |
-| `PROVENANCE` | metas of the target's samples; that target's primer BEDs, FASTA, `freyja_data.json` | `pipeline_info<sub>/run_info.json` |
-| `BUILD_REPORT_DATA`, `RENDER_REPORT` | one map (role -> file) per target, joined from every per-target table | `summary<sub>/report_data.json`, `report.html` |
+| Step                                                                                      | Input grouping                                                                      | Output                                                                                                                                |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `FREYJA_AGGREGATE_PLOT`, `FREYJA_AGGREGATE_CONTROLS`                                      | `.demix` files of the target (`groupSamples`, sorted by sample ID)                  | `summary<sub>/freyja_aggregated*.tsv`, plots                                                                                          |
+| `FILTER_AGGREGATED`                                                                       | aggregate joined to the target's `demix_status.tsv` on the key                      | (feeds the U4b steps)                                                                                                                 |
+| `QC_CONCAT`, `CONSENSUS_STATS_CONCAT`, `CONSENSUS_CONCAT`, `MUTATIONS_OF_INTEREST_CONCAT` | per-sample files of the target (`groupByTarget`, sorted by name)                    | `summary<sub>/qc_summary.tsv`, `amplicon_coverage.tsv`, `consensus_stats.tsv`, `consensus_genomes.fasta`, `mutations_of_interest.tsv` |
+| `PROVENANCE`                                                                              | metas of the target's samples; that target's primer BEDs, FASTA, `freyja_data.json` | `pipeline_info<sub>/run_info.json`                                                                                                    |
+| `BUILD_REPORT_DATA`, `RENDER_REPORT`                                                      | one map (role -> file) per target, joined from every per-target table               | `summary<sub>/report_data.json`, `report.html`                                                                                        |
 
 `<sub>` is `meta.target.summary_sub` (`''` or `/<target>`), read in `conf/modules.config`.
 

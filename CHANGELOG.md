@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--help` now shows the 30 common options; `--help_full` shows every parameter, and the advanced options are hidden from the short help
   (`--help <name>` and `--show_hidden` still work).
 
+### `Dependencies`
+
+- Bump Freyja container `2.0.6--pyhdfd78af_0` -> `2.0.8--pyhdfd78af_0` (automated by `bin/bump_freyja.py`)
+
 ## v0.1.0 - 2026-10-26
 
 Initial release of charlesfoster/wasteline: a Nextflow DSL2 (nf-core style) port of the wastewater workflow of

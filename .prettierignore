@@ -12,3 +12,7 @@ bin/
 ro-crate-metadata.json
 modules/nf-core/
 subworkflows/nf-core/
+pixi.lock
+docs/example_report.html
+tests/fixtures/
+tests/data*/

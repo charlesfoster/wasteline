@@ -40,34 +40,35 @@ jobs:
       - name: Check for a newer Freyja
         id: check
         run: |
+          CHECK_JSON="$RUNNER_TEMP/check.json"
           set +e
-          python bin/bump_freyja.py --check --json > check.json
+          python bin/bump_freyja.py --check --json > "$CHECK_JSON"
           rc=$?
           set -e
-          cat check.json
+          cat "$CHECK_JSON"
           if [ "$rc" -ne 0 ] && [ "$rc" -ne 10 ]; then
             echo "::error::bin/bump_freyja.py --check failed (exit $rc)"
             exit "$rc"
           fi
           {
-            echo "update=$(jq -r '.update_available' check.json)"
-            echo "status=$(jq -r '.status' check.json)"
-            echo "pinned=$(jq -r '.pinned' check.json)"
-            echo "latest=$(jq -r '.latest' check.json)"
-            echo "version=$(jq -r '.latest_version' check.json)"
-            echo "pinned_version=$(jq -r '.pinned_version' check.json)"
-            echo "major=$(jq -r '.major_bump' check.json)"
+            echo "update=$(jq -r '.update_available' "$CHECK_JSON")"
+            echo "status=$(jq -r '.status' "$CHECK_JSON")"
+            echo "pinned=$(jq -r '.pinned' "$CHECK_JSON")"
+            echo "latest=$(jq -r '.latest' "$CHECK_JSON")"
+            echo "version=$(jq -r '.latest_version' "$CHECK_JSON")"
+            echo "pinned_version=$(jq -r '.pinned_version' "$CHECK_JSON")"
+            echo "major=$(jq -r '.major_bump' "$CHECK_JSON")"
           } >> "$GITHUB_OUTPUT"
           {
             echo "### Freyja update check"
             echo ""
             echo "| | |"
             echo "|---|---|"
-            echo "| pinned | \`$(jq -r '.pinned' check.json)\` |"
-            echo "| latest | \`$(jq -r '.latest' check.json)\` |"
-            echo "| status | $(jq -r '.status' check.json) |"
-            echo "| major bump | $(jq -r '.major_bump' check.json) |"
-            jq -r '.blocked_reasons[]? | "| blocked | " + . + " |"' check.json
+            echo "| pinned | \`$(jq -r '.pinned' "$CHECK_JSON")\` |"
+            echo "| latest | \`$(jq -r '.latest' "$CHECK_JSON")\` |"
+            echo "| status | $(jq -r '.status' "$CHECK_JSON") |"
+            echo "| major bump | $(jq -r '.major_bump' "$CHECK_JSON") |"
+            jq -r '.blocked_reasons[]? | "| blocked | " + . + " |"' "$CHECK_JSON"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Refuse to continue without BOT_TOKEN

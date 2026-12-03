@@ -3,7 +3,7 @@ name: CI
 # (not `nf-core`: it lints with --release, which fails on PRs to main). Everything else here is informational.
 #
 # Test tag conventions (nf-test):
-#   stub            tests run with -stub, no container engine needed (fast, required)
+#   stub            tests run with -stub (fast, required); the Docker engine is still needed for tool versions
 #   docker          real tests that run containers (required on Freyja-pin PRs and on main)
 #   upstream_canary non-blocking upstream canaries (tests/canary/)
 on:
@@ -130,7 +130,7 @@ jobs:
       # An empty selection would turn this required job into a silent no-op: fail instead.
       - name: Check that tests tagged `stub` exist
         run: |
-          out=$(nf-test test --tag stub --profile test_stub --dry-run --ci)
+          out=$(nf-test test --tag stub --profile test_stub,docker --dry-run --ci)
           echo "$out"
           if grep -q 'No tests to execute' <<< "$out"; then
             echo "::error::no nf-test tests carry the tag 'stub' (see the tag conventions at the top of ci.yml)"
@@ -138,7 +138,7 @@ jobs:
           fi
 
       - name: Run stub tests
-        run: nf-test test --tag stub --profile test_stub --ci --verbose
+        run: nf-test test --tag stub --profile test_stub,docker --ci --verbose
 
   nf-test-docker:
     name: nf-test-docker (Nextflow ${{ matrix.nxf }})

@@ -1,12 +1,8 @@
 // Upstream canary for PLAN decision D6: runs plain `freyja plot` (no workaround) on the example
 // aggregate that ships inside the pinned Freyja container and reports whether it produces a PDF.
 // The image is taken from the production module so a Freyja bump moves the canary with it.
-def freyjaImage() {
-    return (file("${projectDir}/modules/local/freyja_update/main.nf").text =~ /'(quay\.io\/biocontainers\/freyja:[^']+)'/)[0][1]
-}
-
 process FREYJA_PLOT_CANARY {
-    container freyjaImage()
+    container "${(file("${projectDir}/modules/local/freyja_update/main.nf").text =~ /'(quay\.io\/biocontainers\/freyja:[^']+)'/)[0][1]}"
 
     output:
     path "plain_plot_works.txt", emit: result

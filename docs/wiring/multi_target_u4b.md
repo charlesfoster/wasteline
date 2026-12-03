@@ -9,18 +9,18 @@ and a byte-for-byte stub comparison). The panel `log.warn` and the `if (is_panel
 Same pattern as U4a: leading `tuple val(meta)` (meta = `tkey`: `[ id: target name, target: map ]`) on the module, outputs `[ meta, file ]`,
 `publishDir summary${meta.target?.summary_sub ?: ''}`, per-target sidecars in lockstep with `combine(..., by: 0)` on the target name plus one `multiMap`.
 
-| Step | Per-target input | Notes |
-| --- | --- | --- |
-| `UNEXPLAINED_MUTATIONS_CONCAT` | `groupByTarget(UNEXPLAINED_MUTATIONS.out.tsv)` | |
-| `DROPOUT_IMPACT` | the target's `amplicon_coverage.tsv` joined to its aggregate, its dataset | `ext.contig` = `meta.target.freyja_contig` |
-| `LINEAGE_GROUPS_CHECK` | `[ key, groups file ]` and the target's dataset (`[]` when it has no hierarchy: format check only) | warnings are prefixed `[<target>]` for panels |
-| `SITE_AGGREGATE`, `LINEAGE_SUMMARY` | the target's aggregate and a complete `demix_status.tsv` (header only if the target has no row) | the sites CSV, the summary samplesheet and the groups file are shared or per target as below |
-| `BOOT_GROUP_INTERVALS` | aggregate, the target's raw bootstrap draws, groups, dataset | not run for a target none of whose samples was bootstrapped |
-| `TIMESERIES_TABLE(_LINEAGES)` | aggregate (low-confidence filtered) joined to `ch_ts_go` | `ch_ts_go`: the target has >= 2 distinct collection dates among its non-negative samples |
-| `FREYJA_RELGROWTHRATE`, `FREYJA_DASH` | the same aggregate, the target's dataset | `--pathogen` = `meta.target.freyja_pathogen` |
-| `--compare_barcodes` | `FREYJA_DATA_COMPARE` per target, `FREYJA_DEMIX_COMPARE` per (sample, target), `BARCODE_COMPARE` with the two `barcode_version.json` of the sample's target | `summary<sub>/barcode_compare.tsv`, `barcode_compare_status.tsv` written by `summaryFile` |
-| bootstrap summary | `groupByTarget(FREYJA_BOOT.out.summary)` | `summary<sub>/freyja_boot_summary.tsv` written by `summaryFile` |
-| report | every table is now a role in the per-target map (`taggedByTarget`); only the samplesheets are shared | the `[]` placeholder item for panels is gone |
+| Step                                  | Per-target input                                                                                                                                            | Notes                                                                                        |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `UNEXPLAINED_MUTATIONS_CONCAT`        | `groupByTarget(UNEXPLAINED_MUTATIONS.out.tsv)`                                                                                                              |                                                                                              |
+| `DROPOUT_IMPACT`                      | the target's `amplicon_coverage.tsv` joined to its aggregate, its dataset                                                                                   | `ext.contig` = `meta.target.freyja_contig`                                                   |
+| `LINEAGE_GROUPS_CHECK`                | `[ key, groups file ]` and the target's dataset (`[]` when it has no hierarchy: format check only)                                                          | warnings are prefixed `[<target>]` for panels                                                |
+| `SITE_AGGREGATE`, `LINEAGE_SUMMARY`   | the target's aggregate and a complete `demix_status.tsv` (header only if the target has no row)                                                             | the sites CSV, the summary samplesheet and the groups file are shared or per target as below |
+| `BOOT_GROUP_INTERVALS`                | aggregate, the target's raw bootstrap draws, groups, dataset                                                                                                | not run for a target none of whose samples was bootstrapped                                  |
+| `TIMESERIES_TABLE(_LINEAGES)`         | aggregate (low-confidence filtered) joined to `ch_ts_go`                                                                                                    | `ch_ts_go`: the target has >= 2 distinct collection dates among its non-negative samples     |
+| `FREYJA_RELGROWTHRATE`, `FREYJA_DASH` | the same aggregate, the target's dataset                                                                                                                    | `--pathogen` = `meta.target.freyja_pathogen`                                                 |
+| `--compare_barcodes`                  | `FREYJA_DATA_COMPARE` per target, `FREYJA_DEMIX_COMPARE` per (sample, target), `BARCODE_COMPARE` with the two `barcode_version.json` of the sample's target | `summary<sub>/barcode_compare.tsv`, `barcode_compare_status.tsv` written by `summaryFile`    |
+| bootstrap summary                     | `groupByTarget(FREYJA_BOOT.out.summary)`                                                                                                                    | `summary<sub>/freyja_boot_summary.tsv` written by `summaryFile`                              |
+| report                                | every table is now a role in the per-target map (`taggedByTarget`); only the samplesheets are shared                                                        | the `[]` placeholder item for panels is gone                                                 |
 
 ## Decisions
 

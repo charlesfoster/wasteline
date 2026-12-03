@@ -47,9 +47,9 @@ Once you have made your changes, run the pipeline with nf-test to test them loca
 For additional information, use the `--verbose` flag to view the Nextflow console log output.
 
 ```bash
-pixi run pytest tests/python                                              # helper scripts, report, samplesheets
-pixi run nf-test test --tag stub --profile test_stub --ci --verbose       # wiring of every module and mode (fast)
-pixi run nf-test test --tag docker --profile=+docker --ci --verbose       # real tools on the synthetic data (slow; Docker running)
+pixi run pytest tests/python                                                # helper scripts, report, samplesheets
+pixi run nf-test test --tag stub --profile test_stub,docker --ci --verbose  # wiring of every module and mode (fast)
+pixi run nf-test test --tag docker --profile=+docker --ci --verbose         # real tools on the synthetic data (slow; Docker running)
 ```
 
 The test layers, the end-to-end script and how to add modules, parameters and primer schemes are described in the
@@ -57,7 +57,7 @@ The test layers, the end-to-end script and how to add modules, parameters and pr
 Update the snapshots with the following command:
 
 ```bash
-pixi run nf-test test --tag stub --profile test_stub --update-snapshot
+pixi run nf-test test --tag stub --profile test_stub,docker --update-snapshot
 ```
 
 When you create a pull request with changes, GitHub Actions will run automatic tests.

@@ -16,7 +16,7 @@ amplicons "affected detected lineages" and the run-level warn fired on every sam
 
 ### New definitions (exact)
 
-- **defining site of lineage l** = an *informative* site that l carries and its **parent** does not:
+- **defining site of lineage l** = an _informative_ site that l carries and its **parent** does not:
   `barcode(l) - barcode(parent(l))`, intersected with the informative set (carried by < 95% of all lineages).
   - Parent = `parent:` in the dataset's `lineages.yml`, by name or alias (case-insensitive). If the parent has no
     barcode in `lineage_mutations.json`, the **nearest ancestor with a barcode** is used (cycle-safe).
@@ -35,7 +35,7 @@ amplicons "affected detected lineages" and the run-level warn fired on every sam
   **0.05**, inclusive) has `>= 1` defining site in the dropped span. Lineages between 0.01 and 0.05 are still listed in
   `affected_lineages` and counted in `n_defining_sites`, but do not raise the flag.
 - **n_differential_sites** = sites in the span carried by some but not all detected lineages (full barcodes; only when
-  >= 2 are detected, else 0). **Reported, not part of the flag.** Reason (real data): with the 25 lineages
+  at least 2 are detected, else 0). **Reported, not part of the flag.** Reason (real data): with the 25 lineages
   detected at >= 0.01 a differential site exists in 22 of 29, 6 of 10, 12 of 22, 19 of 36 and 15 of 26 dropped amplicons,
   i.e. adding it to the rule would recreate the noise (most are mutations inherited by one clade and not another, and
   hundreds of other such sites remain visible). Defining sites are the evidence that separates a lineage from its parent
@@ -73,9 +73,9 @@ New columns are **appended**; old columns keep name and position.
     }
 ```
 
-| param | default | meaning |
-|---|---|---|
-| `dropout_min_affect_abundance` | `0.05` | a dropped amplicon is flagged only when it hides defining sites of a detected lineage at an abundance `>=` this |
+| param                          | default | meaning                                                                                                         |
+| ------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------- |
+| `dropout_min_affect_abundance` | `0.05`  | a dropped amplicon is flagged only when it hides defining sites of a detected lineage at an abundance `>=` this |
 
 `nextflow_schema.json`: number, min 0, max 1, next to `dropout_min_abundance` (description: "Minimum abundance of a
 lineage for its defining sites in a dropped amplicon to raise the dropout flag"). Add the param to `nextflow.config`.
@@ -89,12 +89,12 @@ Docs: `docs/parameters.md` (the new param), `docs/output.md` (the 2 + 3 new colu
 - `report_data.json` `dropout_impact[sample].summary`: add `defining_sites_total`, `defining_sites_lost`,
   `pct_defining_sites_lost` (NA -> null); `.amplicons[]`: add `n_defining_sites`, `n_differential_sites` (NA -> null).
   `affected_lineages` keeps `{lineage, n_sites}`, now defining counts.
-- Table "Amplicon dropout impact": show *defining sites* and *differential sites* instead of (or next to) informative sites; keep the
+- Table "Amplicon dropout impact": show _defining sites_ and _differential sites_ instead of (or next to) informative sites; keep the
   warn highlight on `affects_detected_lineage = true`. Caption per sample: "N of M defining sites of detected lineages lost
   (P%) in K dropped amplicons".
 - Run-level flag `dropout_affects_lineages` (unchanged code, unchanged trigger: any sample with a true
-  `affects_detected_lineage`). New message: *"Amplicon dropout hides defining mutations (those that separate a lineage from
-  its parent) of lineages detected at >= 5% in N sample(s); abundance estimates for those lineages may be biased."*
+  `affects_detected_lineage`). New message: _"Amplicon dropout hides defining mutations (those that separate a lineage from
+  its parent) of lineages detected at >= 5% in N sample(s); abundance estimates for those lineages may be biased."_
   (print `thresholds.dropout_min_affect_abundance` instead of 5 and add it to `thresholds`.) The old text said
   "lineage-informative sites", which is no longer what the flag tests.
 - Per-sample `dropout_pct_informative_lost` can stay; prefer `dropout_pct_defining_lost` (= `pct_defining_sites_lost`).
@@ -104,13 +104,13 @@ Docs: `docs/parameters.md` (the new param), `docs/output.md` (the 2 + 3 new colu
 Dropped amplicons that affect detected lineages, old rule -> new rule (default `--min-affect-abundance 0.05`; in brackets: new
 rule with `--strict-roots`):
 
-| sample | dropped | before | after | defining sites lost / total (%) |
-|---|---|---|---|---|
-| WW-1285E | 29 | 24 | 12 (12) | 13 / 49 (26.53) |
-| WW-1287E | 10 | 6 | 2 (2) | 3 / 18 (16.67) |
-| WW-1289E | 22 | 17 | 5 (5) | 5 / 16 (31.25) |
-| WW-1290E | 36 | 26 | 2 (18) | 4 / 18 (22.22) |
-| WW-1292E | 26 | 19 | 0 (0) | 0 / 11 (0.00) |
+| sample   | dropped | before | after   | defining sites lost / total (%) |
+| -------- | ------- | ------ | ------- | ------------------------------- |
+| WW-1285E | 29      | 24     | 12 (12) | 13 / 49 (26.53)                 |
+| WW-1287E | 10      | 6      | 2 (2)   | 3 / 18 (16.67)                  |
+| WW-1289E | 22      | 17     | 5 (5)   | 5 / 16 (31.25)                  |
+| WW-1290E | 36      | 26     | 2 (18)  | 4 / 18 (22.22)                  |
+| WW-1292E | 26      | 19     | 0 (0)   | 0 / 11 (0.00)                   |
 
 The other seven samples (failed or negative control, 75-223 dropped amplicons) have no aggregate row and stay `NA`.
 The whole analysis takes 0.2 s.
@@ -133,7 +133,7 @@ Hand checks (independent script on `lineage_mutations.json` + `lineages.yml`):
 (`binom_logsf`) and formatted by `format_pvalue`:
 
 - 3 significant digits as before (`2.39e-42`);
-- **floored at `1e-300`**: any p-value below 1e-300 is written `1e-300`, which means *"at most 1e-300"* (it cannot be told
+- **floored at `1e-300`**: any p-value below 1e-300 is written `1e-300`, which means _"at most 1e-300"_ (it cannot be told
   apart from a true 1e-300). The column is always a plain positive float (`float("1e-300")` works; no `0`, no `<`, no `NA`), so the
   report builder, sorting and concat need no change (concat passes the string through; its sort is on `excess`).
 - the `--max-pvalue` guard compares in log space, so thresholds below 1e-308 now work and `--max-pvalue 0` rejects everything.
@@ -146,7 +146,7 @@ Real data: 53 of the 386 rows of `summary/unexplained_mutations.tsv` had `0`; th
 position then alt) and cut at `--max-rows`, with a stderr warning ("N unexplained mutations; reporting the top K by excess").
 Checked: exactly at the cap = no warning; one over = lowest excess dropped and the tie at the cut resolved by position;
 `0` = header only (+ warning); negative is now refused (was silently dropping the last rows via slicing). Two consequences
-worth a line in the docs: the cut is made *before* concat, so `n_samples`/`recurrent` count only rows that survived the cap
+worth a line in the docs: the cut is made _before_ concat, so `n_samples`/`recurrent` count only rows that survived the cap
 (real `WW-1285E`: 128 called, 100 reported); and ties on excess (many `excess = 1`) are cut by position, not by
 evidence. Optional wiring: `unexplained_max_rows` (default 100) -> `--max-rows` in `ext.args`.
 
@@ -178,6 +178,6 @@ read `in_dataset = false`.
   invalidated automatically because the script changed). Anything that reads `unexplained_mutations.tsv` by position must read `p_value` as second-to-last now.
 - **Report:** `report_data.json` unexplained rows get `in_dataset` (boolean; absent/`null` for older tables). Table: a small "not in dataset" badge or column. The INFO
   flag `unexplained_mutations` (recurrent unexplained mutations) message gains, when applicable, "(N of them at sites no lineage in the dataset models)", N = number of
-  distinct recurrent (position, alt) with `in_dataset = false`; omit the parenthesis when N is 0. Suggested wording: *"Recurrent unexplained mutations in K sites
-  (N of them at sites no lineage in the dataset models); recurrent hits at such sites are most likely a gap in the lineage barcodes, then candidate novel variants."*
+  distinct recurrent (position, alt) with `in_dataset = false`; omit the parenthesis when N is 0. Suggested wording: _"Recurrent unexplained mutations in K sites
+  (N of them at sites no lineage in the dataset models); recurrent hits at such sites are most likely a gap in the lineage barcodes, then candidate novel variants."_
 - `docs/output.md` / `docs/report_data.md`: document the column and the 14/16-column layouts.
