@@ -4,7 +4,7 @@ name: CI
 #
 # Test tag conventions (nf-test):
 #   stub            tests run with -stub (fast, required); the Docker engine is still needed for tool versions
-#   docker          real tests that run containers (required on Freyja-pin PRs and on main)
+#   docker          real tests that run containers (required on Freyja-pin PRs, dev -> main PRs and on main)
 #   upstream_canary non-blocking upstream canaries (tests/canary/)
 on:
   pull_request:
@@ -52,6 +52,8 @@ jobs:
             freyja=true
           elif [[ "$HEAD_REF" == bot/freyja-* ]]; then
             freyja=true
+          elif [[ "$HEAD_REF" == dev ]]; then
+            freyja=true # a release PR (dev -> main): run everything before it merges
           elif git diff -U0 "$BASE_SHA" HEAD | grep -Eq '^[+-].*(biocontainers/freyja:|singularity/freyja:|bioconda::freyja=)'; then
             freyja=true
           fi
