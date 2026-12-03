@@ -40,6 +40,7 @@ files appear only for multi-contig references. Written 2026-10-22 from a read-on
 ## Change list
 
 Scripts (`bin/`, task T1):
+
 - `qc_summary.py`: `--contig-table FILE` (columns sample, contig, length, mean_depth, median_depth, pct_ge_1x, pct_ge_10x,
   pct_ge_min_depth, amplicons_total, amplicons_dropped; amplicon counts from the `contig` column of `--amplicons`) and
   `--warn-contig-below-pct X` (default 0 = off). `COLUMNS` unchanged.
@@ -51,7 +52,7 @@ Scripts (`bin/`, task T1):
 - `dropout_impact.py`: `--contig C` keeps that contig's rows of `amplicon_coverage.tsv` (required when the table has a `contig` column).
 - `unexplained_mutations.py`, `mutations_of_interest.py`: `--contig C`; `read_fasta_sequence(path, contig=None)` and `read_cds_models`
   (by GFF seqid) become contig-aware; without `--contig` today's behaviour; multi-record input WITHOUT `--contig` must be an error.
-Report (task T2): `build_report_data.py`, `render_report.py`, `assets/templates/report.html.j2`:
+  Report (task T2): `build_report_data.py`, `render_report.py`, `assets/templates/report.html.j2`:
 - `build_coverage_tracks` concatenates contigs into one axis with `segments: [{contig,start_bin,n_bins}]` (global bin_size =
   ceil(total/points)); one contig keeps the old code path. Template: segment separators/labels on the coverage cards, the note "across N bp
   in K segments", a "Segments" table (per-contig mean depth, % >= 10x, consensus coverage %, amplicons dropped), header line "Freyja demixes
@@ -62,18 +63,18 @@ Report (task T2): `build_report_data.py`, `render_report.py`, `assets/templates/
   `empty`, naming the segments. `dropout_impact` shows the freyja contig only (a note says so). The report must not call whole-genome
   `mapped_pct` "HA".
 - Inputs: `contig_coverage.tsv`, `consensus_stats_contigs.tsv`, the `contig` column of the amplicon table, `run_info.contigs`.
-Pipeline (task T3, later): `workflows/wasteline.nf`, `conf/modules.config`, profiles, schema, utils subworkflow, modules:
-`FREYJA_SELECT_CONTIG` (new, stub nf-test; filters variants+depths to the contig; output basenames stay `<id>.variants.tsv` /
-`<id>.depths`; fails loudly if empty); demix/boot/MOI/unexplained get the freyja view, QC/amplicon/consensus/annotate/report get the
-all-contig view; `low_depth_mask` omits `--length` for several records; `consensus_bcftools` writes `>id|<first word of header>` per contig
-(one record keeps `>id`), `consensus_stats` sums lengths and passes `--contig-out`, `consensus_concat` accepts N records per file;
-`annotate_variants` keys on contig+position; `ext.contig` for unexplained/MOI/dropout; `freyja_demix` gate text names the contig;
-start-up validation (more than one record allowed only if `freyja_contig` is set and present; duplicate first-word names are an error;
-GFF seqids vs FASTA names); `freyja_contig` hidden profile fact (null in every existing profile, excluded from run_info like the others);
-`--whole_genome`; summaries `contig_coverage.tsv` and `consensus_stats_contigs.tsv` (multi only); run_info gains `contigs` and
-`freyja_contig` only when multi.
-References (task T0): `assets/references/<HA accession>_wg.fasta` + `.gff3`, HA record FIRST and byte-identical to the existing HA FASTA;
-per segment NCBI gene/CDS plus synthetic mRNA/exon as for HA (M2 and NEP/NS2 are two-exon CDSs; PA-X may be skipped and noted).
+  Pipeline (task T3, later): `workflows/wasteline.nf`, `conf/modules.config`, profiles, schema, utils subworkflow, modules:
+  `FREYJA_SELECT_CONTIG` (new, stub nf-test; filters variants+depths to the contig; output basenames stay `<id>.variants.tsv` /
+  `<id>.depths`; fails loudly if empty); demix/boot/MOI/unexplained get the freyja view, QC/amplicon/consensus/annotate/report get the
+  all-contig view; `low_depth_mask` omits `--length` for several records; `consensus_bcftools` writes `>id|<first word of header>` per contig
+  (one record keeps `>id`), `consensus_stats` sums lengths and passes `--contig-out`, `consensus_concat` accepts N records per file;
+  `annotate_variants` keys on contig+position; `ext.contig` for unexplained/MOI/dropout; `freyja_demix` gate text names the contig;
+  start-up validation (more than one record allowed only if `freyja_contig` is set and present; duplicate first-word names are an error;
+  GFF seqids vs FASTA names); `freyja_contig` hidden profile fact (null in every existing profile, excluded from run_info like the others);
+  `--whole_genome`; summaries `contig_coverage.tsv` and `consensus_stats_contigs.tsv` (multi only); run_info gains `contigs` and
+  `freyja_contig` only when multi.
+  References (task T0): `assets/references/<HA accession>_wg.fasta` + `.gff3`, HA record FIRST and byte-identical to the existing HA FASTA;
+  per segment NCBI gene/CDS plus synthetic mRNA/exon as for HA (M2 and NEP/NS2 are two-exon CDSs; PA-X may be skipped and noted).
 
 ## Verification (minimal; the user's standing rule)
 

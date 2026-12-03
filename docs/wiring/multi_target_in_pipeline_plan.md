@@ -65,6 +65,7 @@ staged so the SARS default never breaks without notice. Decide between B and thi
 Counts from the planner (grep on `dev` at `fa3e62f`): `params.pathogen` 26 sites, `params.fasta` 21, `params.gff` 4, `params.freyja_contig`
 14, primer/BED logic ~78 lines, `FREYJA_DATA`/dataset root 23 lines, publishDir sites 76 in `conf/modules.config`, 57 process calls in
 `workflows/wasteline.nf`, 113 `meta.id` uses in modules, six config-time hidden facts.
+
 - `meta.target` (a map with the row's facts) is added next to `meta.id`; per-sample process closures read `meta.target.*`.
 - `meta.id` stays the sample ID in files shown to users. Internally work names/joins/collectFile keys use `meta.id` + `meta.target.name`
   (keep a `meta.key`), so aggregate, QC, status files and `carried_low[...]` never mix targets.
@@ -119,12 +120,12 @@ times the work of plan B; the e2e byte-identity guard does not cover multi-targe
 
 1. Architecture: this in-pipeline plan (one run, one DAG, no double mapping, layout staging) versus plan B (`panel_mode_plan.md`: front end +
    per-target runs, SARS untouched). 2. Starting thresholds for detection (100 fragments / 5 % breadth / 5 % family share) and calibration data.
-3. Should `trace` targets be analysed or only listed? 4. Flu panel contents (H1N1, H3N2, H5Nx whole genome, B/Vic HA only) and whether flu data is
+2. Should `trace` targets be analysed or only listed? 4. Flu panel contents (H1N1, H3N2, H5Nx whole genome, B/Vic HA only) and whether flu data is
    capture or amplicon (both possible). 5. Is stage S4 (default layout flip) wanted, and when? 6. Phase 3 (targets without Freyja barcodes:
    `--skip_demix`, best-reference call) after the RSV and flu panels work.
 
 ## How to start
 
 1. New branch from the current head of `dev` == `main` (check `git log main..dev` is empty; never branch from a stale `main`). 2. Run the full e2e once on that commit into a scratch dir as the S1 baseline. 3. Get a
-fresh read-only planning pass (Plan agent) for S1 only, using this file and `panel_mode_plan.md`, and review it before any coding. 4. Implement
-S1 with strict file ownership, prove byte-identity, merge; only then S2. Keep each coder brief's test limits explicit (hard maxima).
+   fresh read-only planning pass (Plan agent) for S1 only, using this file and `panel_mode_plan.md`, and review it before any coding. 4. Implement
+   S1 with strict file ownership, prove byte-identity, merge; only then S2. Keep each coder brief's test limits explicit (hard maxima).
