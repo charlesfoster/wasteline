@@ -202,7 +202,7 @@ n_samples, recurrent, p_value}` (numbers as numbers, `NA` -> `null`, `recurrent`
 
 Dataset used: **`tests/data/barcodes_test.csv`** (custom CSV, 14 lineages), the one the samples were demixed with; and,
 as the "messier" case, the **container-bundled 10_06_2026 dataset** (`lineage_mutations.json`, 5,977 lineages) after
-re-running `freyja demix` of the same variants/depths with it in `quay.io/biocontainers/freyja:2.0.6--pyhdfd78af_0`
+re-running `freyja demix` of the same variants/depths with it in `quay.io/biocontainers/freyja:2.0.8--pyhdfd78af_0`
 (MIX_A then gets 9 lineages, e.g. `BA.2 0.692, AY.4 0.176, AY.1 0.071, ...`; Site_1_week_2 gets 9; PURE_C stays
 `JN.1 1.0`).
 

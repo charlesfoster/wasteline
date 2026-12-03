@@ -3,8 +3,8 @@ process FREYJA_DASH {
 
     conda "${moduleDir}/environment.yml"
     container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
-        ? 'https://depot.galaxyproject.org/singularity/freyja:2.0.6--pyhdfd78af_0'
-        : 'quay.io/biocontainers/freyja:2.0.6--pyhdfd78af_0'}"
+        ? 'https://depot.galaxyproject.org/singularity/freyja:2.0.8--pyhdfd78af_0'
+        : 'quay.io/biocontainers/freyja:2.0.8--pyhdfd78af_0'}"
 
     input:
     path aggregated                          // freyja_aggregated.tsv

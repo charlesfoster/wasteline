@@ -69,7 +69,7 @@
     "downloaded_at": "2026-10-15T23:21:55Z"
   },
   "containers": {
-    "FREYJA_DEMIX": "quay.io/biocontainers/freyja:2.0.6--pyhdfd78af_0"
+    "FREYJA_DEMIX": "quay.io/biocontainers/freyja:2.0.8--pyhdfd78af_0"
   },
   "run_completed": "2026-10-16T10:25:00.000000+11:00",
   "duration": "3m",

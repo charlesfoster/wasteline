@@ -78,7 +78,7 @@
   "run_name": "jdoe_run",
   "projectDir": "/Users/jdoe/Programs/wasteline",
   "containers": {
-    "FREYJA_DEMIX": "quay.io/biocontainers/freyja:2.0.6--pyhdfd78af_0",
+    "FREYJA_DEMIX": "quay.io/biocontainers/freyja:2.0.8--pyhdfd78af_0",
     "RENDER_REPORT": "community.wave.seqera.io/library/python_jinja2:b2615084ab562e7a"
   },
   "input_checksums": {
