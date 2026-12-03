@@ -777,7 +777,7 @@ nextflow run charlesfoster/wasteline -profile docker --input samplesheet.csv --o
 
 `--barcodes container` uses the data bundled in the Freyja container and needs no network for the data (the images
 themselves must be available locally or in a mirror: pull them once, or use `nf-core pipelines download`).
-<!-- UNVERIFIED: `nf-core pipelines download` and a fully air-gapped run were not tried; a CI workflow (download_pipeline.yml) is meant to cover it. -->
+<!-- UNVERIFIED: `nf-core pipelines download` and a fully air-gapped run were not tried; no CI covers it. -->
 
 Pinned dates and custom files are also offline. A stored dataset is a plain directory: copy `--db_dir/freyja/<stamp>/` to
 the offline machine and use `--barcodes <stamp>` or `--barcodes <that directory>`. With `-profile docker` and no network,
@@ -1503,8 +1503,8 @@ nextflow run charlesfoster/wasteline -profile docker --input samplesheet.csv --o
 `NXF_CONDA_CACHEDIR` pointing at a scratch directory): `nextflow run . -profile mamba --mode full ...` on the synthetic data completed
 (136 tasks, 11 environments built in about six minutes) with demix, variants, aggregate, QC and consensus outputs byte-identical to
 the docker run. Use `mamba`, never plain `conda` (the solver is far too slow). The other profiles (singularity, apptainer, podman)
-only parse (`nextflow config -profile <name>`) and are set up to work; the release CI matrix (`.github/workflows/nf-test.yml`) is meant
-to cover singularity and conda and has not been run on GitHub.
+only parse (`nextflow config -profile <name>`) and are set up to work; no CI covers them, so the singularity,
+apptainer, podman and conda profiles remain unverified.
 
 | Profile                    | Use                                                                                                                                                                                                       |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

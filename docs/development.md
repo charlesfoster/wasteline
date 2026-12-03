@@ -46,7 +46,7 @@ tests/
   check_outputs.py            tolerance checks of an output dir against truth.json
   e2e.sh demix_equivalence.sh end-to-end scripts (below)
 docs/                         documentation (below)
-.github/workflows/            ci.yml, freyja-update.yml + nf-core template workflows
+.github/workflows/            ci.yml, freyja-update.yml
 .claude/agents/               coder.md, scout.md (delegation agents, see CLAUDE.md)
 .hooks/                       block_pipeline_outdir.sh (pre-commit: no pipeline output in the repo)
 pixi.toml pixi.lock           the developer environment
@@ -297,7 +297,7 @@ pixi run nf-core pipelines lint
 ## Branch flow
 
 `dev` is the working branch; `main` is the release branch. Open PRs against `dev`, and only `dev` (or `patch`) may PR into
-`main` (the template's `branch.yml` enforces this). Do not commit or push unless you mean to. Freyja bump PRs target the
+`main`; branch protection on `main` requires a PR whose `ci-required` and `pre-commit` checks pass. Do not commit or push unless you mean to. Freyja bump PRs target the
 default branch. Releases are made from `main` and bump `manifest.version`
 and the CHANGELOG date.
 

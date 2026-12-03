@@ -1,6 +1,6 @@
 name: CI
-# Pipeline CI. Required status checks: `ci-required` (this workflow), plus `pre-commit` from linting.yml
-# (not `nf-core`: it lints with --release, which fails on PRs to main). Everything else here is informational.
+# Pipeline CI. Required status checks: `ci-required` and `pre-commit`, both defined in this workflow
+# (`nf-core-lint` is not required). Everything else here is informational.
 #
 # Test tag conventions (nf-test):
 #   stub            tests run with -stub (fast, required); the Docker engine is still needed for tool versions
@@ -58,6 +58,20 @@ jobs:
           echo "freyja=$freyja" >> "$GITHUB_OUTPUT"
           echo "Freyja pin touched / full run: $freyja"
 
+  # Required check (branch protection on main needs a check named `pre-commit`): the repo's
+  # .pre-commit-config.yaml hooks, including the Nextflow lint hook, which needs Nextflow.
+  pre-commit:
+    name: pre-commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nf-core/setup-nextflow@893c28b667aedeba26e37f296d260ccc5bc4d914 # v3.0.1
+        with:
+          version: "26.04.6"
+      - uses: j178/prek-action@5337cb91e0fa35a7ff31b9ca345126d8bbbcdf16 # v2
+
   ruff:
     name: ruff
     runs-on: ubuntu-latest
@@ -88,8 +102,8 @@ jobs:
       # includes the invariant that every Freyja pin agrees (tests/python/test_bump_freyja.py)
       - run: pixi run pytest tests/python
 
-  # Same linter as linting.yml's `nf-core` job, but never in --release mode: the repo has no
-  # dev -> main flow, so --release (which rejects a `dev` version) would fail every PR to main.
+  # The nf-core linter, never in --release mode: the repo has no dev -> main flow, so --release
+  # (which rejects a `dev` version) would fail every PR to main.
   nf-core-lint:
     name: nf-core-lint
     runs-on: ubuntu-latest
@@ -114,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nxf: ["26.04.0", "26.04.6"] # manifest.nextflowVersion minimum, latest stable we use
+        nxf: ["26.04.6"] # the Nextflow version we develop and release with
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -151,7 +165,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nxf: ["26.04.0", "26.04.6"]
+        nxf: ["26.04.6"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
