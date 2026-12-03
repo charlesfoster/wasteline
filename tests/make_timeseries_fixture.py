@@ -46,7 +46,7 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-FREYJA_IMAGE = "quay.io/biocontainers/freyja:2.0.6--pyhdfd78af_0"
+FREYJA_IMAGE = "quay.io/biocontainers/freyja:2.0.8--pyhdfd78af_0"
 
 # Real lineages of the Freyja hierarchy and the `summarized` group Freyja puts them in.
 LINEAGE_A = "BA.2"
