@@ -52,7 +52,7 @@ template:
   description: Wastewater SARS-CoV-2 lineage abundance pipeline (Illumina amplicon,
     Freyja)
   author: Charles Foster
-  version: 0.1.0
+  version: 0.2.0
   force: true
   skip_features:
     - nf_core_configs

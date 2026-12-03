@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## v0.2.0 - 2026-12-03
+
 ### `Added`
 
 - Panels, several targets (pathogens) in one run: `--panel rsv|flu|panel.csv` (S2 plan, work units U0-U6). Every sample is trimmed, mapped
@@ -39,10 +41,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `--help` now shows the 30 common options; `--help_full` shows every parameter, and the advanced options are hidden from the short help
   (`--help <name>` and `--show_hidden` still work).
+- CI ran on GitHub for the first time; fixes from those runs: pre-commit exclusions, stub tests run with Docker (`--profile test_stub,docker`),
+  a canary fix, and the Freyja bot writes its `check.json` to `RUNNER_TEMP`.
+- CI slimmed to `.github/workflows/ci.yml` and `freyja-update.yml`: the nf-core template workflows were removed, the `pre-commit` check
+  moved into `ci.yml` (required checks: `ci-required` and `pre-commit`), and the tests run on one Nextflow version (26.04.6). No CI
+  covers `nf-core pipelines download` or the conda, singularity, apptainer and podman profiles.
+- `docs/ci.md` is no longer in the repository.
 
 ### `Dependencies`
 
-- Bump Freyja container `2.0.6--pyhdfd78af_0` -> `2.0.8--pyhdfd78af_0` (automated by `bin/bump_freyja.py`)
+- Freyja `2.0.8` (`quay.io/biocontainers/freyja:2.0.8--pyhdfd78af_0`; was `2.0.6` in v0.1.0; bumped by `bin/bump_freyja.py`).
 
 ## v0.1.0 - 2026-10-26
 
