@@ -46,7 +46,7 @@ tests/
   check_outputs.py            tolerance checks of an output dir against truth.json
   e2e.sh demix_equivalence.sh end-to-end scripts (below)
 docs/                         documentation (below)
-.github/workflows/            ci.yml, freyja-update.yml + nf-core template workflows (docs/ci.md)
+.github/workflows/            ci.yml, freyja-update.yml + nf-core template workflows
 .claude/agents/               coder.md, scout.md (delegation agents, see CLAUDE.md)
 .hooks/                       block_pipeline_outdir.sh (pre-commit: no pipeline output in the repo)
 pixi.toml pixi.lock           the developer environment
@@ -78,21 +78,21 @@ pixi.toml pixi.lock           the developer environment
 | `xlsx_writer.py`                                                     | `LINEAGE_SUMMARY`                                         | Minimal Office Open XML writer (standard library only) for `summary/lineage_summary.xlsx`; also converts any CSV/TSV (`--from-csv`).                                                                                                                                                                                    |
 | `replay_run.py`                                                      | user                                                      | Rebuilds the Nextflow command of a recorded run from `run_info.json` (host Python, stdlib only, **Python 3.8 syntax** like `make_samplesheet.py`; guarded by `tests/python/test_host_python_compat.py`; fixtures in `tests/fixtures/replay/<mode>/{run_info,params}.json` with paths replaced by `@ROOT@`/`@REPO@`).    |
 | `build_report_data.py`, `render_report.py`                           | `BUILD_REPORT_DATA`, `RENDER_REPORT`                      | The report (docs/report_data.md).                                                                                                                                                                                                                                                                                       |
-| `bump_freyja.py`, `lock_containers.py`                               | CI, developers                                            | Freyja pins and the digest lock (docs/ci.md).                                                                                                                                                                                                                                                                           |
+| `bump_freyja.py`, `lock_containers.py`                               | CI, developers                                            | Freyja pins and the digest lock.                                                                                                                                                                                                                                                                                        |
 
 ### Docs
 
-| File                                                                                                     | Content                                                                                                                                                |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `README.md`, `docs/usage.md`, `docs/README.md`                                                           | User-facing entry points.                                                                                                                              |
-| `docs/output.md`, `docs/parameters.md`, `docs/report.md`                                                 | Output reference, parameter reference, how to read the report.                                                                                         |
-| `docs/PLAN.md`                                                                                           | **Design plan and decisions D1-D12** (agent-era: written by the planner, implemented phase by phase).                                                  |
-| `docs/PLAN_STATUS.md`                                                                                    | What of the plan is actually implemented.                                                                                                              |
-| `docs/qc_scripts.md`, `docs/report_data.md`, `docs/helper_scripts.md`, `docs/test_data.md`, `docs/ci.md` | Per-area specifications written with the code.                                                                                                         |
-| `docs/wiring/phase3_modules.md`, `docs/wiring/report_modules.md`                                         | **Agent-era wiring notes** from the module tasks (how the modules were meant to be wired in the integration round). Historical: the code is the truth. |
-| `docs/migration_from_snakemake.md`                                                                       | For users of the old pipeline.                                                                                                                         |
-| `docs/images/*.png`                                                                                      | Report screenshots embedded in `README.md` (made from a real run on the synthetic data; regenerate them after a report layout change).                 |
-| `CLAUDE.md`, `.claude/agents/*.md`                                                                       | Conventions and the delegation setup (planner / `coder` / `scout`).                                                                                    |
+| File                                                                                       | Content                                                                                                                                                |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `README.md`, `docs/usage.md`, `docs/README.md`                                             | User-facing entry points.                                                                                                                              |
+| `docs/output.md`, `docs/parameters.md`, `docs/report.md`                                   | Output reference, parameter reference, how to read the report.                                                                                         |
+| `docs/PLAN.md`                                                                             | **Design plan and decisions D1-D12** (agent-era: written by the planner, implemented phase by phase).                                                  |
+| `docs/PLAN_STATUS.md`                                                                      | What of the plan is actually implemented.                                                                                                              |
+| `docs/qc_scripts.md`, `docs/report_data.md`, `docs/helper_scripts.md`, `docs/test_data.md` | Per-area specifications written with the code.                                                                                                         |
+| `docs/wiring/phase3_modules.md`, `docs/wiring/report_modules.md`                           | **Agent-era wiring notes** from the module tasks (how the modules were meant to be wired in the integration round). Historical: the code is the truth. |
+| `docs/migration_from_snakemake.md`                                                         | For users of the old pipeline.                                                                                                                         |
+| `docs/images/*.png`                                                                        | Report screenshots embedded in `README.md` (made from a real run on the synthetic data; regenerate them after a report layout change).                 |
+| `CLAUDE.md`, `.claude/agents/*.md`                                                         | Conventions and the delegation setup (planner / `coder` / `scout`).                                                                                    |
 
 ## Dev environment
 
@@ -113,7 +113,7 @@ The Freyja and most bioconda images are `linux/amd64` only: on Apple Silicon the
 
 ## The test layers
 
-Cheapest first. The CI jobs are described in [ci.md](ci.md).
+Cheapest first. The CI jobs are listed in `.github/workflows/ci.yml`.
 
 **Keep the suite small.** It was cut back on purpose (2026-10-20: 1225 pytest tests, about 240 nf-test cases and a one-hour e2e became
 about 90, 54 and about 10 minutes). Add a test only for a behaviour that would otherwise break unnoticed: one happy-path test per
@@ -210,8 +210,9 @@ singularity URL, `environment.yml`) in the `freyja_*` modules, and `bin/bump_fre
 **Automatic:** `.github/workflows/freyja-update.yml` runs daily. If a newer release exists on quay.io biocontainers,
 bioconda and the Galaxy depot, it creates branch `bot/freyja-<version>`, applies the bump (pins, version stamps in
 tests/snapshots, a line under `CHANGELOG.md` > Unreleased > Dependencies), refreshes the digest lock and opens a PR.
-Same-major bumps auto-merge once `ci-required` and `pre-commit` pass; a new major stays open (`needs-review`). The
-repository settings this needs (secret `BOT_TOKEN`, auto-merge, branch protection) are in [ci.md](ci.md).
+Same-major bumps auto-merge once `ci-required` and `pre-commit` pass; a new major stays open (`needs-review`). It
+needs three repository settings: an Actions secret `BOT_TOKEN`, "Allow auto-merge", and branch protection on `main`
+requiring `ci-required` and `pre-commit`.
 
 **Manual:**
 
@@ -263,7 +264,7 @@ python bin/lock_containers.py --check --verify-digests   # re-resolve every dige
 ```
 
 CI runs `--check` on every PR (non-blocking) and `--verify-digests` weekly. Change a container pin => run `--update`.
-The lock covers digest pinning only; it has not been tested with Singularity (docs/ci.md). `run_info.json` records the
+The lock covers digest pinning only; it has not been tested with Singularity. `run_info.json` records the
 images from the run itself (not by reading the lock file).
 
 ## nf-core lint caveats
@@ -297,7 +298,7 @@ pixi run nf-core pipelines lint
 
 `dev` is the working branch; `main` is the release branch. Open PRs against `dev`, and only `dev` (or `patch`) may PR into
 `main` (the template's `branch.yml` enforces this). Do not commit or push unless you mean to. Freyja bump PRs target the
-default branch (see ci.md). Releases are made from `main` and bump `manifest.version`
+default branch. Releases are made from `main` and bump `manifest.version`
 and the CHANGELOG date.
 
 ## Conventions
@@ -367,4 +368,4 @@ Not implemented; see PLAN section 11 and [PLAN_STATUS.md](PLAN_STATUS.md):
 - **Publishing `variants.tsv` and `depths` in `demix` mode** next to the new `.demix`, so that a `demix` output directory can
   itself be the `--previous_results` of another `demix` run.
 - **Verification of the `singularity`/`apptainer` and `conda`/`mamba` profiles**: only `docker` has been run end to end.
-- **The first GitHub CI run**: the workflows (`ci.yml`, `freyja-update.yml`) have not run on GitHub yet (docs/ci.md).
+- **The first GitHub CI run**: the workflows (`ci.yml`, `freyja-update.yml`) have not run on GitHub yet.

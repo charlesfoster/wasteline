@@ -1605,7 +1605,7 @@ that is bumped automatically:
 - A scheduled GitHub workflow (`.github/workflows/freyja-update.yml`, daily) runs `bin/bump_freyja.py --check`; when a newer
   release exists on quay.io, bioconda and the Galaxy singularity depot, it opens a pull request that rewrites all pins and
   refreshes the digest lock. The normal CI (lint, pytest, nf-test on the synthetic data) must pass; same-major bumps then
-  auto-merge, a new major version waits for a human. Setup and operation: [ci.md](ci.md).
+  auto-merge, a new major version waits for a human.
 - By hand, from a checkout (standard library Python, no extra installs):
 
   ```bash

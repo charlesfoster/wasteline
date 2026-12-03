@@ -1,6 +1,6 @@
 name: CI
-# Pipeline CI (see docs/ci.md). Required status checks: `ci-required` (this workflow), plus
-# `pre-commit` and `nf-core` from linting.yml. Everything else here is informational.
+# Pipeline CI. Required status checks: `ci-required` (this workflow), plus `pre-commit` from linting.yml
+# (not `nf-core`: it lints with --release, which fails on PRs to main). Everything else here is informational.
 #
 # Test tag conventions (nf-test):
 #   stub            tests run with -stub, no container engine needed (fast, required)
@@ -133,7 +133,7 @@ jobs:
           out=$(nf-test test --tag stub --profile test_stub --dry-run --ci)
           echo "$out"
           if grep -q 'No tests to execute' <<< "$out"; then
-            echo "::error::no nf-test tests carry the tag 'stub' (see tag conventions in docs/ci.md)"
+            echo "::error::no nf-test tests carry the tag 'stub' (see the tag conventions at the top of ci.yml)"
             exit 1
           fi
 
@@ -169,7 +169,7 @@ jobs:
           out=$(nf-test test --tag docker --profile=+docker --dry-run --ci)
           echo "$out"
           if grep -q 'No tests to execute' <<< "$out"; then
-            echo "::error::no nf-test tests carry the tag 'docker' (see tag conventions in docs/ci.md)"
+            echo "::error::no nf-test tests carry the tag 'docker' (see the tag conventions at the top of ci.yml)"
             exit 1
           fi
 
