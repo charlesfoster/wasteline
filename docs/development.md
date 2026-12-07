@@ -148,10 +148,10 @@ All of it is in `.github/workflows/ci.yml` (plus `freyja-update.yml` and `sync-d
 requires two checks:
 
 - `pre-commit`: the repo's pre-commit hooks, including the Nextflow lint hook.
-- `ci-required`: one stable name that aggregates `ruff`, `pytest`, `nf-core-lint`, `nf-test-stub`, `nf-test-docker` and
-  `container-lock`. A failed or cancelled job fails it. `nf-test-docker` only runs when a PR touches a Freyja pin, is a
-  Freyja bump or a `dev -> main` release PR (and always on pushes to `main`, weekly and manually); a skipped job counts as
-  passing.
+- `ci-required`: one stable name that aggregates `ruff`, `pytest`, `nf-core-lint`, `nf-test-stub`, `nf-test-docker`,
+  `container-lock` and `version`. A failed or cancelled job fails it. `nf-test-docker` only runs when a PR touches a Freyja
+  pin, is a Freyja bump or a `dev -> main` release PR (and always on pushes to `main`, weekly and manually); a skipped job
+  counts as passing. `version` only runs on PRs into `main` (see [Branch flow](#branch-flow)) and is skipped elsewhere.
 
 `nf-test-stub` also runs the `test_stub` profile once from outside the repository (`nextflow run "$GITHUB_WORKSPACE"
 -profile test_stub,docker -stub` with the working directory in `$RUNNER_TEMP`), so repo-relative paths cannot creep back in.
@@ -231,7 +231,11 @@ singularity URL, `environment.yml`) in the `freyja_*` modules, and `bin/bump_fre
 
 **Automatic:** `.github/workflows/freyja-update.yml` runs daily. If a newer release exists on quay.io biocontainers,
 bioconda and the Galaxy depot, it creates branch `bot/freyja-<version>`, applies the bump (pins, version stamps in
-tests/snapshots, a line under `CHANGELOG.md` > Unreleased > Dependencies), refreshes the digest lock and opens a PR.
+tests/snapshots, a line under `CHANGELOG.md` > Unreleased > Dependencies), cuts a **patch release** (`python
+bin/pipeline_version.py --release patch`: new version in the three version files, the Unreleased section becomes
+`## vX.Y.Z`), refreshes the digest lock and opens a PR whose title and commit message carry the release version
+(`Bump Freyja 2.0.8 -> 2.0.9 (v0.2.1)`). Merging it releases that version (`release.yml` tags it and publishes the GitHub
+release).
 Same-major bumps auto-merge once `ci-required` and `pre-commit` pass; a new major stays open (`needs-review`). It
 needs three repository settings: an Actions secret `BOT_TOKEN`, "Allow auto-merge", and branch protection on `main`
 requiring `ci-required` and `pre-commit`.
@@ -254,8 +258,8 @@ Barcode **data** is not part of a bump: it is resolved per run with `--barcodes`
 The script appends its line under the `### Dependencies` heading of the first `## ...` section of `CHANGELOG.md` whose
 title contains `Unreleased` or `dev`; keep that heading and a section with such a title, or it creates them.
 
-Bumps merge to `main` first, so users running `-r main -latest` get them at once. After the merge,
-`.github/workflows/sync-dev.yml` merges `main` into `dev` (a clean merge is pushed directly; on conflicts it opens a PR
+Bumps merge to `main` first, so users running `-r main -latest` get them at once, and users pinning a tag move to the new
+`vX.Y.Z` release. After the merge, `.github/workflows/sync-dev.yml` merges `main` into `dev` (a clean merge is pushed directly; on conflicts it opens a PR
 from `sync/main-to-dev`, resolved locally as the PR explains). `.gitattributes` gives `CHANGELOG.md` the `union` merge
 driver, because the bot and `dev` both add lines under `## Unreleased`: both sides are kept instead of conflicting. This
 applies to local and runner merges such as `sync-dev.yml`, not to GitHub's web merges.
@@ -328,18 +332,32 @@ pixi run nf-core pipelines lint
 may PR into `main`, and `main` is protected: a PR is required and the checks `ci-required` and `pre-commit` must pass. Do
 not commit or push unless you mean to. Freyja bump PRs target `main` (see [Bumping Freyja](#bumping-freyja)).
 
+**Every merge into `main` is a release**, so the pipeline version always matches a git tag and a GitHub release. `dev`
+carries the same version as `main` (no `dev` suffix). The version lives in `nextflow.config` (`manifest.version`),
+`.nf-core.yml` (`template.version`) and `ro-crate-metadata.json`; `bin/pipeline_version.py` is the only thing that should
+change it (`--get`, `--check-consistent`, `--release`, `--notes`, `--check-release`; `--help` has the details). Each run
+records the exact pipeline commit in `run_info.json`.
+
 Release:
 
-1. On `dev`, bump `manifest.version` and the CHANGELOG date. If `README.md` changed, run
-   `pixi run nf-core pipelines lint --dir .` first and commit `ro-crate-metadata.json` if lint rewrote it (lint re-syncs the
-   RO-Crate description from the README).
+1. On `dev`, run `python bin/pipeline_version.py --release minor` (or `patch`, `major`, or an explicit `X.Y.Z`; add
+   `--date YYYY-MM-DD` to override today's UTC date). It updates the three version files and turns the content of
+   `## Unreleased` in `CHANGELOG.md` into a new `## vX.Y.Z - <date>` section (it refuses an empty Unreleased section).
+   Review the diff and commit it. If `README.md` changed, run `pixi run nf-core pipelines lint --dir .` first and commit
+   `ro-crate-metadata.json` if lint rewrote it (lint re-syncs the RO-Crate description from the README).
 2. Optionally re-run the weekly checks: `gh workflow run ci.yml --ref dev`.
-3. Open a PR `dev -> main`. CI runs everything, including the real container tests. Merge it with a **merge commit**
-   (never squash, or `dev` and `main` diverge).
-4. Create the release: `gh release create vX.Y.Z --target main ...`.
+3. Open a PR `dev -> main`. CI runs everything, including the real container tests, and the required `version` check
+   (`python bin/pipeline_version.py --check-release`) demands a version that is greater than every existing `v*` tag,
+   has no tag yet and has a CHANGELOG section. Merge the PR with a **merge commit** (never squash, or `dev` and `main`
+   diverge).
+4. `release.yml` runs on the push to `main`: it creates the tag `vX.Y.Z` at that commit and the GitHub release (title
+   `wasteline vX.Y.Z`, notes from the CHANGELOG section). There is no manual `gh release create`. If the tag already
+   exists at another commit (an admin bypassed the `version` check) it only warns.
 5. `sync-dev.yml` then merges `main` into `dev` (a fast-forward, as `dev` is only behind). Check that it ran
    (`gh run list --workflow sync-dev.yml`) and that `dev` equals `main`; if it failed, merge by hand:
    `git switch dev && git pull && git merge origin/main && git push`.
+
+Every Freyja bump PR (which targets `main`) is a patch release made by the bot; see [Bumping Freyja](#bumping-freyja).
 
 ## Conventions
 

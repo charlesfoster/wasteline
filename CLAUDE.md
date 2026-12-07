@@ -59,10 +59,13 @@ Docker Desktop must be running for container tests.
   (`resolveSamplesheetPaths`); the bundled test sheet uses sheet-relative paths so the test profiles run from anywhere.
 - `nf-test test --profile docker,test` (not `docker` alone, until resource defaults are fixed). Stub tests need Docker too
   (`nf-test test --tag stub --profile test_stub,docker`): their tool-version `eval`s run inside the containers.
-- GitHub: `main` is protected (PR required; required checks `ci-required` and `pre-commit`). A release is a `dev -> main` PR
-  merged with a merge commit (never squash), then `gh release create`. Freyja bumps land on `main` first (bot PR, auto-merge);
-  `sync-dev.yml` then merges `main` into `dev` (or opens a `sync/main-to-dev` PR on conflicts). CI is deliberately lean:
-  `ci.yml`, `freyja-update.yml`, `sync-dev.yml` only.
+- GitHub: `main` is protected (PR required; required checks `ci-required` and `pre-commit`). Every merge into `main` is a
+  release: the `version` check requires a new `manifest.version` plus a `## vX.Y.Z` CHANGELOG section, and `release.yml`
+  then creates tag `vX.Y.Z` and the GitHub release. To release: on dev `python bin/pipeline_version.py --release minor`
+  (or patch/major/X.Y.Z), commit, PR `dev -> main`, merge with a merge commit (never squash). Freyja bumps are patch
+  releases on `main` (bot PR, auto-merge); `sync-dev.yml` then merges `main` into `dev` (or opens a `sync/main-to-dev` PR on
+  conflicts). `dev` carries the same version as `main` (no `dev` suffix). CI is deliberately lean: `ci.yml`,
+  `freyja-update.yml`, `sync-dev.yml`, `release.yml` only.
 - On macOS use `-profile docker`. `-profile mamba` also works there (verified end to end, outputs byte-identical to docker): use mamba, never
   plain conda, with `CONDA_SUBDIR=osx-64` (most bioconda packages have no arm64 build) and `NXF_CONDA_CACHEDIR` in a scratch directory.
 - Do not commit or push unless the user asks.

@@ -1,0 +1,65 @@
+name: Release
+# Every merge into `main` is a release: the pipeline version always matches a git tag and a GitHub release.
+#   - the required `version` check in ci.yml (PRs into main) demands a new version plus a CHANGELOG section,
+#     created with `python bin/pipeline_version.py --release <patch|minor|major|X.Y.Z>`;
+#   - this workflow then tags `v<version>` at the pushed commit and publishes the GitHub release, with the
+#     CHANGELOG section as its notes;
+#   - sync-dev.yml merges `main` back into `dev`, so `dev` carries the same version (no `dev` suffix).
+# Freyja bump PRs (freyja-update.yml) are patch releases and go through the same path.
+# If the tag already exists (a re-run, or an admin bypassed the `version` check) nothing is released: a tag
+# pointing at another commit only produces a warning. Nothing here pushes commits; it needs no BOT_TOKEN.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write # create the tag and the release
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Read the version
+        id: version
+        run: |
+          python bin/pipeline_version.py --check-consistent
+          echo "version=$(python bin/pipeline_version.py --get)" >> "$GITHUB_OUTPUT"
+
+      - name: Tag and publish the release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          if git rev-parse --verify --quiet "refs/tags/$tag" > /dev/null; then
+            tagged=$(git rev-list -n 1 "$tag")
+            if [ "$tagged" != "$GITHUB_SHA" ]; then
+              echo "::warning::main changed without a version bump: $tag already exists at ${tagged:0:12}, this push is $GITHUB_SHA. Nothing was released. The required 'version' check normally prevents this (admins can bypass it); bump the version on dev and release again."
+            else
+              echo "$tag already exists at this commit: nothing to do"
+            fi
+            exit 0
+          fi
+          notes="$RUNNER_TEMP/release-notes.md"
+          python bin/pipeline_version.py --notes "$VERSION" > "$notes"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "wasteline $tag" --notes-file "$notes" --latest
+          echo "Released $tag" | tee -a "$GITHUB_STEP_SUMMARY"

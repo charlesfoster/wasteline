@@ -59,7 +59,7 @@ settings used. A table of contents links to the sections; sections that have no 
 show a "not available" note.
 
 In the report of one target of a `--panel` run (`summary/<target>/report.html`) the subtitle also names the target
-(`... pipeline 0.2.0 · target RSVa`) and a small "&larr; overview" link above the title opens `../overview.html`, the
+(`... pipeline 1.2.0 · target RSVa`) and a small "&larr; overview" link above the title opens `../overview.html`, the
 [panel overview](usage.md#panels-several-targets-in-one-run). Reports of single-target runs have neither.
 
 ## Run-level flags

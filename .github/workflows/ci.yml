@@ -1,8 +1,9 @@
 name: CI
 # Pipeline CI. Branch protection on main requires two status checks, both defined in this workflow:
 #   pre-commit    the repo's pre-commit hooks
-#   ci-required   aggregates ruff, pytest, nf-core-lint, nf-test-stub, nf-test-docker and container-lock
-#                 (nf-test-docker is skipped, which counts as passing, unless a Freyja pin changed)
+#   ci-required   aggregates ruff, pytest, nf-core-lint, nf-test-stub, nf-test-docker, container-lock and version
+#                 (nf-test-docker is skipped, which counts as passing, unless a Freyja pin changed;
+#                 version only runs on PRs into main and is skipped, which counts as passing, elsewhere)
 # Informational only (never block a merge): `changes` (plumbing) and `profiles` (weekly/manual, not on PRs).
 #
 # Test tag conventions (nf-test):
@@ -289,11 +290,28 @@ jobs:
         continue-on-error: true # queries the registries; informational
         run: python bin/lock_containers.py --check --verify-digests
 
-  # One stable name for branch protection. A skipped nf-test-docker counts as passing.
+  # Required (in ci-required), PRs into main only: every merge into main is a release (release.yml tags
+  # it), so the PR must carry a version that is new and has a CHANGELOG section. Skipped elsewhere.
+  version:
+    name: version
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the release tags are needed
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: New version, CHANGELOG section, no tag yet
+        run: python bin/pipeline_version.py --check-release
+
+  # One stable name for branch protection. Skipped jobs (nf-test-docker, version) count as passing.
   ci-required:
     name: ci-required
     if: always()
-    needs: [ruff, pytest, nf-core-lint, nf-test-stub, nf-test-docker, container-lock]
+    needs: [ruff, pytest, nf-core-lint, nf-test-stub, nf-test-docker, container-lock, version]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs passed

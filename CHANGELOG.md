@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   also runs from outside the repository; a weekly/manual `profiles` job downloads the pipeline with `nf-core pipelines download`
   and runs it with Singularity (Apptainer).
 - Stub snapshots no longer record tool versions (the real-container test still does).
+- Every merge into `main` is a release, so the pipeline version always matches a tag: a required `version` check on PRs into
+  `main` demands a new version and a CHANGELOG section for it, and `release.yml` then creates the `vX.Y.Z` tag and GitHub
+  release. `bin/pipeline_version.py --release patch|minor|major` sets the version (`nextflow.config`, `.nf-core.yml`,
+  `ro-crate-metadata.json`) and turns the Unreleased section into the release section. Each automatic Freyja bump is now a
+  patch release, so users who pin a tag (`-r vX.Y.Z`) can move to a release with the new Freyja.
 
 ## v0.2.0 - 2026-12-03
 
