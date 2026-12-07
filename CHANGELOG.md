@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## v0.3.0 - 2026-12-07
+
 ### `Changed`
 
 - Relative paths in a samplesheet are now looked up in the launch directory first and, failing that, next to the samplesheet
