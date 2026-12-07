@@ -53,34 +53,20 @@ process FREYJA_AGGREGATE_PLOT {
     LINEAGEYML_ARG=""
     if [ -n "\$LINEAGEYML" ]; then LINEAGEYML_ARG="--lineageyml \$LINEAGEYML"; fi
 
-    # Stopgap (PLAN D6): `freyja plot` is broken in Freyja 2.0.3-2.0.5 containers (pandas 3
-    # TypeError) and also exits 0 without a PDF when no sample exceeds --mincov. Success means
-    # "a PDF exists". Attempt 1: plain freyja plot. Attempt 2: same CLI with pandas'
-    # infer_string disabled. Otherwise record why and carry on.
+    # `freyja plot` exits 0 without a PDF when no sample passes --mincov, so success means "a PDF
+    # exists". Otherwise record why and carry on.
     # usage: run_plot <aggregated.tsv> <output.pdf> <failed-note.txt> <log prefix> [extra freyja plot args]
     run_plot() {
         local agg="\$1" out="\$2" failed="\$3" log="\$4"
         shift 4
-        freyja plot "\$agg" --output "\$out" \$LINEAGEYML_ARG "\$@" > "\${log}_attempt1.log" 2>&1 || true
-        if [ ! -s "\$out" ]; then
-            rm -f "\$out"
-            python3 -c "
-    import sys
-    import pandas as pd
-    pd.options.future.infer_string = False
-    from freyja._cli import cli
-    sys.argv = ['freyja', 'plot'] + sys.argv[1:]
-    cli()
-    " "\$agg" --output "\$out" \$LINEAGEYML_ARG "\$@" > "\${log}_attempt2.log" 2>&1 || true
-        fi
+        freyja plot "\$agg" --output "\$out" \$LINEAGEYML_ARG "\$@" > "\${log}.log" 2>&1 || true
         if [ ! -s "\$out" ]; then
             rm -f "\$out"
             {
-                echo "freyja plot produced no PDF (plain attempt and infer_string workaround both failed)."
-                echo "--- attempt 1 (freyja plot), last lines ---"
-                tail -n 8 "\${log}_attempt1.log"
-                echo "--- attempt 2 (infer_string=False), last lines ---"
-                tail -n 8 "\${log}_attempt2.log" 2>/dev/null || true
+                echo "freyja plot produced no PDF."
+                echo "A common cause is that no sample passes --mincov; see the log below."
+                echo "--- freyja plot, last lines ---"
+                tail -n 15 "\${log}.log"
             } > "\$failed"
             echo "WARNING: \$out could not be produced, see \$failed" >&2
         fi

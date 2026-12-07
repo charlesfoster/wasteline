@@ -4,6 +4,7 @@ nf_core_version: 4.1.0
 
 lint:
   files_unchanged:
+    - .gitattributes # adds `CHANGELOG.md merge=union` for sync-dev.yml
     - CODE_OF_CONDUCT.md
     - assets/nf-core-wasteline_logo_light.png
     - docs/images/nf-core-wasteline_logo_light.png

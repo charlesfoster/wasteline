@@ -56,7 +56,7 @@ same() { # <label> <file a> <file b>
 }
 fail=0
 
-sed "s#tests/data/#$REPO/tests/data/#g" "$REPO/tests/data/samplesheet.csv" > "$SCRATCH/samplesheet.csv"
+sed "s#,fastq/#,$REPO/tests/data/fastq/#g" "$REPO/tests/data/samplesheet.csv" > "$SCRATCH/samplesheet.csv"
 
 # steps 1-9 (not re-indented, to keep the diff small); E2E_ONLY=10 skips them
 if [ -z "${E2E_ONLY:-}" ]; then
@@ -197,7 +197,7 @@ unchanged "report"
 {
     echo "sample,fastq_1,fastq_2,sample_type,collection_date,site,protocol,primer_scheme"
     tail -n +2 "$REPO/tests/data_capture/samplesheet.csv" | sed "s#tests/data_capture/#$REPO/tests/data_capture/#g; s#\$#,,#"
-    grep -E '^(MIX_A|PURE_C),' "$REPO/tests/data/samplesheet.csv" | sed "s#tests/data/#$REPO/tests/data/#g; s#\$#,amplicon,midnight#"
+    grep -E '^(MIX_A|PURE_C),' "$REPO/tests/data/samplesheet.csv" | sed "s#,fastq/#,$REPO/tests/data/fastq/#g; s#\$#,amplicon,midnight#"
 } > "$SCRATCH/samplesheet_mixed.csv"
 run mixed --mode full --protocol capture --input "$SCRATCH/samplesheet_mixed.csv" --barcodes "$BARCODES" "${LS_OFF[@]}"
 check mixed --mode full --protocol mixed --amplicon-samples MIX_A,PURE_C || fail=1

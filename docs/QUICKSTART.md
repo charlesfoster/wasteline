@@ -4,9 +4,10 @@ This takes about five minutes on a laptop (the first run also pulls the containe
 **Nextflow >= 26.04** and **Docker** (running). No real data and no internet access to Freyja's data servers are needed:
 the commands below use the small synthetic dataset and barcode subset that ship in `tests/data/`.
 
-> Run these commands from the **root of the repository checkout**. The sample sheet `tests/data/samplesheet.csv`
-> uses paths relative to the repository root, and Nextflow resolves relative sample-sheet paths against the directory
-> you launch from (see [troubleshooting](troubleshooting.md#samplesheet-the-file-or-directory-does-not-exist)).
+> The commands below are run from the **root of the repository checkout** (they use `.` and `tests/data/barcodes_test.csv`).
+> The test sample sheet itself uses paths relative to the sheet, so the `test` and `test_stub` profiles also work from any
+> other directory (`nextflow run /path/to/wasteline -profile docker,test_stub -stub-run ...`); see
+> [troubleshooting](troubleshooting.md#samplesheet-the-file-or-directory-does-not-exist) for how relative paths are resolved.
 
 ```bash
 git clone https://github.com/charlesfoster/wasteline.git && cd wasteline   # or cd into your existing checkout

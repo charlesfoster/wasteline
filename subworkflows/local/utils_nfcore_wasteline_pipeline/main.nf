@@ -104,13 +104,13 @@ workflow PIPELINE_INITIALISATION {
         // A panel run (--panel): which targets a sample carries is only known after the typing, so the samples carry the pseudo
         // target 'panel' and the raw library cells; the per-target metas are made by PANEL_FRONT (sampleMeta with the target).
         // Everything that does not depend on the typing is checked here.
-        def panel_samples = samplesheetToList(input, "${projectDir}/assets/schema_input.json")
+        def panel_samples = samplesheetToList(resolveSamplesheetPaths(input, "${projectDir}/assets/schema_input.json"), "${projectDir}/assets/schema_input.json")
             .collect { meta, fastq_1, fastq_2 -> [ meta, [ fastq_1, fastq_2 ] ] }
         checkPanelSamples(panel_samples.collect { sample -> sample[0] }, targetsFromParams())
         rows = panel_samples.collect { sample -> [ panelSampleMeta(sample[0]), sample[1] ] }
     }
     else if (input && mode == 'full') {
-        rows = samplesheetToList(input, "${projectDir}/assets/schema_input.json")
+        rows = samplesheetToList(resolveSamplesheetPaths(input, "${projectDir}/assets/schema_input.json"), "${projectDir}/assets/schema_input.json")
             .collect { meta, fastq_1, fastq_2 -> [ sampleMeta(meta, mode), [ fastq_1, fastq_2 ] ] }
     }
     else if (input && mode in ['demix', 'aggregate']) {
@@ -119,13 +119,13 @@ workflow PIPELINE_INITIALISATION {
         def selected = targetsForMode(mode)
         def everything = targetsForModeAll(mode)
         if (mode == 'demix') {
-            rows = samplesheetToList(input, "${projectDir}/assets/schema_input_demix.json")
+            rows = samplesheetToList(resolveSamplesheetPaths(input, "${projectDir}/assets/schema_input_demix.json"), "${projectDir}/assets/schema_input_demix.json")
                 .collect { meta, variants, depths, fastp_json -> [ sheetRowTarget(meta, selected, everything), meta, variants, depths, fastp_json ?: [] ] }
                 .findAll { row -> row[0] }
                 .collect { target, meta, variants, depths, fastp_json -> [ sampleMeta(meta, mode, target), variants, depths, fastp_json ] }
         }
         else {
-            rows = samplesheetToList(input, "${projectDir}/assets/schema_input_aggregate.json")
+            rows = samplesheetToList(resolveSamplesheetPaths(input, "${projectDir}/assets/schema_input_aggregate.json"), "${projectDir}/assets/schema_input_aggregate.json")
                 .collect { meta, demix -> [ sheetRowTarget(meta, selected, everything), meta, demix ] }
                 .findAll { row -> row[0] }
                 .collect { target, meta, demix -> [ sampleMeta(meta, mode, target), demix ] }
@@ -392,6 +392,77 @@ def readCsvRows(csv) {
         def cells = splitCsvLine(line)
         header.indexed().collectEntries { i, name -> [ (name): i < cells.size() && cells[i] ? cells[i] : null ] }
     }
+}
+
+//
+// Makes relative path cells of a samplesheet work from any launch directory. nf-schema checks a relative path cell (the
+// schema columns with a path `format`, plus a path-like primer_scheme cell: it has a '/' or ends in .bed) against the launch
+// directory. A cell that does not exist there but does exist next to the samplesheet is replaced by that absolute path, in a
+// copy of the sheet under the work directory (wasteline-input/<session id>/); only those cells change. Returns the path of that copy, or
+// the original `input` when nothing needed resolving (and for non-CSV/TSV, remote or missing sheets, which nf-schema handles).
+//
+def resolveSamplesheetPaths(input, schema) {
+    if (!input || input.toString().contains('://')) {
+        return input
+    }
+    def sheet = file(input)
+    def sep = sheet.name.endsWith('.csv') ? ',' : (sheet.name.endsWith('.tsv') ? '\t' : null)
+    if (!sep || !sheet.exists()) {
+        return input
+    }
+    def columns = new groovy.json.JsonSlurper().parse(file(schema)).items.properties
+    def path_columns = columns.findAll { _name, spec -> spec.format in ['file-path', 'directory-path', 'path'] }.keySet()
+    def cell_re = sep == ',' ? /,(?=(?:[^"]*"[^"]*")*[^"]*$)/ : /\t(?=(?:[^"]*"[^"]*")*[^"]*$)/
+    def lines = sheet.text.split(/\r?\n/, -1) as List
+    def header_at = lines.findIndexOf { line -> line.trim() }
+    if (header_at < 0) {
+        return input
+    }
+    def header = (lines[header_at].split(cell_re, -1) as List).collect { cell -> unquoteCell(cell) }
+    def sheet_dir = sheet.toAbsolutePath().parent
+    def fixed = lines.indexed().collect { n, line ->
+        if (n <= header_at || !line.trim()) {
+            return line
+        }
+        def cells = line.split(cell_re, -1) as List
+        return cells.indexed().collect { i, cell ->
+            def column = i < header.size() ? header[i] : null
+            def is_scheme = column == 'primer_scheme' && columns.containsKey('primer_scheme')
+            def found = (column in path_columns || is_scheme) ? siblingPath(unquoteCell(cell), sheet_dir, is_scheme) : null
+            return found ? quoteCell(found, sep) : cell
+        }.join(sep)
+    }
+    if (fixed == lines) {
+        return input
+    }
+    // one directory per session: two runs sharing a work directory cannot overwrite each other's copy
+    def out_dir = file("${workflow.workDir}/wasteline-input/${workflow.sessionId}")
+    out_dir.mkdirs()
+    def out = out_dir.resolve(sheet.name)
+    out.text = fixed.join('\n')
+    return out.toString()
+}
+
+// The absolute path of a relative `value` that is missing in the launch directory but exists next to the samplesheet, else null
+def siblingPath(value, sheet_dir, is_scheme) {
+    def v = value.trim()
+    if (!v || v.startsWith('/') || v.startsWith('~') || v.contains('://') || (is_scheme && !(v.contains('/') || v.endsWith('.bed')))) {
+        return null
+    }
+    if (file(v).exists()) {
+        return null
+    }
+    def candidate = sheet_dir.resolve(v)
+    return candidate.exists() ? candidate.normalize().toString() : null
+}
+
+def unquoteCell(cell) {
+    def c = cell.trim()
+    return c.length() >= 2 && c.startsWith('"') && c.endsWith('"') ? c.substring(1, c.length() - 1).replace('""', '"') : c
+}
+
+def quoteCell(value, sep) {
+    return value.contains(sep) || value.contains('"') ? '"' + value.replace('"', '""') + '"' : value
 }
 
 def registryRows() {
@@ -725,7 +796,7 @@ def libraryMeta(sample, protocol_cell, scheme_cell, mode, target = targetFromPar
             if (spec.contains('/') || spec.endsWith('.bed')) {
                 bed = file(spec).toAbsolutePath().toString()
                 if (!file(bed).exists()) {
-                    error("${who} BED file '${spec}' does not exist (a relative path is relative to the directory you launch Nextflow from)")
+                    error("${who} BED file '${spec}' does not exist (a relative path is looked up in the directory you launch Nextflow from and, for a samplesheet cell, next to the samplesheet)")
                 }
                 scheme = 'custom'
             }

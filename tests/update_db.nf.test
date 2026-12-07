@@ -18,6 +18,11 @@ nextflow_pipeline {
         return "${outDir}/previous".toString()
     }
 
+    // Tool names per process, without versions: container bumps and releases must not force snapshot updates.
+    def toolNames = { file ->
+        path(file).yaml.collectEntries { process, tools -> [ (process): tools.keySet().sort() ] }
+    }
+
     test("-stub: update_db downloads into --db_dir/freyja/<barcode-version>/ and nothing else") {
 
         tag "stub"
@@ -41,7 +46,7 @@ nextflow_pipeline {
                 // no samplesheet, no demix, no aggregate, no run_info
                 { assert !new File("$outputDir/summary").exists() },
                 { assert !new File("$outputDir/samples").exists() },
-                { assert snapshot(removeNextflowVersion("$outputDir/pipeline_info/software_versions.yml")).match() }
+                { assert snapshot(toolNames("$outputDir/pipeline_info/software_versions.yml")).match() }
             )
         }
     }

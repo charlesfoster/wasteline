@@ -4,6 +4,7 @@ name: Freyja update
 # container digest lock (bin/lock_containers.py). Same-major bumps get auto-merge enabled and merge
 # only after the required checks pass; a new MAJOR version stays open with the `needs-review` label.
 # Needs: Actions secret BOT_TOKEN (fine-grained token), "Allow auto-merge", branch protection on main.
+# After a bump merges to main, sync-dev.yml merges main into dev.
 on:
   schedule:
     - cron: "17 5 * * *"

@@ -16,6 +16,11 @@ nextflow_pipeline {
         return sheet.toString()
     }
 
+    // Tool names per process, without versions: container bumps and releases must not force snapshot updates.
+    def toolNames = { file ->
+        path(file).yaml.collectEntries { process, tools -> [ (process): tools.keySet().sort() ] }
+    }
+
     test("-stub: samplesheet, negative control excluded, time-aware plot for dated samples") {
 
         tag "stub"
@@ -43,7 +48,7 @@ nextflow_pipeline {
                 // no demix happened: no barcode sidecar claiming a version for these results
                 { assert !new File("$outputDir/summary/barcode_version.json").exists() },
                 { assert !new File("$outputDir/summary/demix_status.tsv").exists() },
-                { assert snapshot(removeNextflowVersion("$outputDir/pipeline_info/software_versions.yml")).match() }
+                { assert snapshot(toolNames("$outputDir/pipeline_info/software_versions.yml")).match() }
             )
         }
     }

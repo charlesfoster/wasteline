@@ -30,8 +30,7 @@ ERROR ~ Script compilation error
 
 **Cause.** wasteline needs Nextflow **>= 26.04.0**. Its `main.nf` declares typed parameters in a `params { ... }` block so that
 boolean and numeric command-line flags work (`--skip_consensus`, `--save_bam false`, `--consensus_min_depth 20`). Nextflow
-before 26.04 cannot parse that block, and on Nextflow 26.04's strict parser untyped command-line flags would arrive as
-strings and be rejected by the schema.
+before 26.04 cannot parse that block.
 
 **Fix.** Upgrade: `nextflow self-update`, or run a single command with a specific version, for example
 `NXF_VER=26.04.6 nextflow run charlesfoster/wasteline ...`. `nextflow -version` shows what you have.
@@ -89,13 +88,13 @@ unaffected: it runs its scripts inside containers.
 
 ```
 ERROR ~ Validation of samplesheet failed!
--> Entry 1: Error for field 'fastq_2' (tests/data/fastq/MIX_A_R2.fastq.gz): the file or directory 'tests/data/fastq/MIX_A_R2.fastq.gz' does not exist (FastQ file for reads 2 must be provided, cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz')
+-> Entry 1: Error for field 'fastq_2' (fastq/MIX_A_R2.fastq.gz): the file or directory 'fastq/MIX_A_R2.fastq.gz' does not exist (FastQ file for reads 2 must be provided, cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz')
 ```
 
-**Cause.** Relative paths in a samplesheet are resolved against the directory you **launch Nextflow from**, not against the
-samplesheet's own directory. The synthetic test sheet `tests/data/samplesheet.csv` uses paths relative to the repository root.
-**Fix.** Use absolute paths (`make_samplesheet.py` writes absolute paths unless you pass `--relative`), or launch from the directory
-the paths are relative to. For the test profiles, launch from the repository root.
+**Cause.** A relative path in a samplesheet is looked up in the directory you **launch Nextflow from** first and, if it is not
+there, next to the samplesheet (relative to the samplesheet's own directory). This error means it exists in neither place.
+**Fix.** Use absolute paths (`make_samplesheet.py` writes absolute paths unless you pass `--relative`), or make the relative paths
+correct for either the launch directory or the samplesheet's directory.
 
 ### Samplesheet validation errors
 
@@ -370,18 +369,17 @@ run **continues**; it never aborts. **Fix.** Restore the gate. For any other `fa
 succeeds and the report still shows abundances. Example content:
 
 ```
-freyja plot produced no PDF (plain attempt and infer_string workaround both failed).
---- attempt 1 (freyja plot), last lines ---
+freyja plot produced no PDF.
+A common cause is that no sample passes --mincov; see the log below.
+--- freyja plot, last lines ---
 ERROR: No samples matching coverage requirements, so no plot will be generated. Try changing --mincov threshold.
 ```
 
-**Cause.** Two possible reasons, both visible in the file. (a) No sample has genome coverage above `--freyja_plot_mincov`
-(by default the demix threshold, 50; or an explicit value you passed), as above: lower it, for example `--freyja_plot_mincov 30` (this is the case that was reproduced). (b) Freyja's own
-`freyja plot` is broken in Freyja 2.0.3 to 2.0.5 containers (a pandas 3 `TypeError`, exit status 0 with no PDF). The pipeline
-retries with a documented workaround, which succeeds in normal runs (the real test run needed it); the note is written only if
-that also fails. **Fix.** Use the report's own plots, which do not depend on `freyja plot`; for (a) lower
-`--freyja_plot_mincov`; for (b) report the traceback from the note upstream and update the pipeline when its Freyja pin moves
-(see [usage.md](usage.md#16-updating-the-freyja-version-of-the-pipeline)).
+**Cause.** `freyja plot` exits 0 without a PDF. The usual reason is that no sample has genome coverage above
+`--freyja_plot_mincov` (by default the demix threshold, 50; or an explicit value you passed), as in the example. Any other
+reason is in the last lines of Freyja's output in the note. **Fix.** Lower `--freyja_plot_mincov`, for example
+`--freyja_plot_mincov 30`; for another cause, read the note and report the traceback upstream. The report's own plots do not
+depend on `freyja plot`.
 
 ### A sample has no bootstrap interval or no barcode comparison
 

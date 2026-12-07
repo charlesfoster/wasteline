@@ -16,6 +16,11 @@ nextflow_pipeline {
         return sheet.toString()
     }
 
+    // Tool names per process, without versions: container bumps and releases must not force snapshot updates.
+    def toolNames = { file ->
+        path(file).yaml.collectEntries { process, tools -> [ (process): tools.keySet().sort() ] }
+    }
+
     test("-stub: --previous_results of a legacy Snakemake layout, negative control kept out of the aggregate") {
 
         tag "stub"
@@ -51,7 +56,7 @@ nextflow_pipeline {
                 { assert run_info.freyja_data.barcode_version },
                 { assert new File("$outputDir/pipeline_info/discovery_1.log").exists() },
                 { assert new File("$outputDir/summary/samplesheet.csv").text.startsWith('sample,variants,depths,fastp_json,sample_type,collection_date,site') },
-                { assert snapshot(removeNextflowVersion("$outputDir/pipeline_info/software_versions.yml")).match() }
+                { assert snapshot(toolNames("$outputDir/pipeline_info/software_versions.yml")).match() }
             )
         }
     }

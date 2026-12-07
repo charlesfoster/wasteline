@@ -376,8 +376,9 @@ feeds the report's "Negative controls" section (`negative_controls` in [report_d
 `freyja_plot_times.pdf` is the time-aware plot (`freyja plot --times`), drawn for the samples that have a
 `collection_date` (`--freyja_plot_interval`, `--freyja_plot_windowsize`). If a plot cannot be produced the run still
 succeeds and a note `freyja_plot.failed.txt` / `freyja_plot_times.failed.txt` with the reason is published instead of
-a PDF. Background: `freyja plot` is broken in the pinned Freyja container by a pandas 3 incompatibility, so wasteline
-retries it through a small workaround (PLAN decision D6); the HTML report draws its own plots and never depends on it.
+a PDF (`freyja plot` exits 0 without one when no sample passes `--freyja_plot_mincov`); the note starts with
+`freyja plot produced no PDF.` and ends with the last lines of Freyja's output. The HTML report draws its own plots and never
+depends on these PDFs.
 
 ### `summary/consensus_stats.tsv` and `summary/consensus_genomes.fasta`
 

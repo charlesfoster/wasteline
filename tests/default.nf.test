@@ -4,13 +4,9 @@ nextflow_pipeline {
     script "../main.nf"
     tag "pipeline"
 
-    // Relative paths in a samplesheet are checked against the launch directory, so the tests write
-    // a copy with absolute paths. Only tests/data/ is read.
-    def absoluteSamplesheet = { outDir, root ->
-        def sheet = new File("${outDir}/samplesheet.csv")
-        sheet.parentFile.mkdirs()
-        sheet.text = new File("${root}/tests/data/samplesheet.csv").text.replace('tests/data/', "${root}/tests/data/")
-        return sheet.toString()
+    // Tool names per process, without versions: container bumps and releases must not force snapshot updates.
+    def toolNames = { file ->
+        path(file).yaml.collectEntries { process, tools -> [ (process): tools.keySet().sort() ] }
     }
 
     test("-stub: output layout and status files") {
@@ -21,14 +17,14 @@ nextflow_pipeline {
         when {
             params {
                 outdir   = "$outputDir"
-                input    = absoluteSamplesheet(outputDir, projectDir)
+                input    = "${projectDir}/tests/data/samplesheet.csv"
                 barcodes = 'latest'
                 db_dir   = "$outputDir/db"
             }
         }
 
         then {
-            def stable_path = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}', 'samplesheet.csv', 'db/**'])
+            def stable_path = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}', 'db/**'])
             def status = new File("$outputDir/summary/demix_status.tsv").readLines()
             def run_info = new groovy.json.JsonSlurper().parse(new File("$outputDir/pipeline_info/run_info.json"))
             assertAll(
@@ -45,8 +41,7 @@ nextflow_pipeline {
                 { assert run_info.mode == 'full' && run_info.previous_runs == [] },
                 { assert run_info.freyja_data.barcode_version },
                 { assert snapshot(
-                    // Nextflow version removed: the pipeline is tested on several Nextflow versions
-                    removeNextflowVersion("$outputDir/pipeline_info/software_versions.yml"),
+                    toolNames("$outputDir/pipeline_info/software_versions.yml"),
                     stable_path
                 ).match() }
             )
@@ -62,7 +57,7 @@ nextflow_pipeline {
         when {
             params {
                 outdir   = "$outputDir"
-                input    = absoluteSamplesheet(outputDir, projectDir)
+                input    = "${projectDir}/tests/data/samplesheet.csv"
                 barcodes = 'container'
                 db_dir   = "$outputDir/db"
                 primer_scheme = 'midnight' // the synthetic reads are Midnight amplicons; the default scheme is qiagenv1 (D14)
@@ -79,8 +74,9 @@ nextflow_pipeline {
                 { assert workflow.success },
                 { assert status == [ MIX_A: 'ok', MIX_B: 'ok', PURE_C: 'ok', LOWCOV_D: 'skipped_low_coverage', NEG_E: 'skipped_low_coverage', NEG_CONTAM: 'ok', Site_1_week_2: 'ok' ] },
                 { assert aggregated == ['MIX_A', 'MIX_B', 'PURE_C', 'Site_1_week_2'] as Set },
-                { assert new File("$outputDir/summary/freyja_plot.pdf").length() > 0 || new File("$outputDir/summary/freyja_plot.failed.txt").exists() },
-                { assert new File("$outputDir/summary/freyja_plot_times.pdf").length() > 0 || new File("$outputDir/summary/freyja_plot_times.failed.txt").exists() },
+                // plain `freyja plot` must work (it did not in Freyja 2.0.3-2.0.6): a Freyja bump that breaks it fails here
+                { assert new File("$outputDir/summary/freyja_plot.pdf").length() > 0 && !new File("$outputDir/summary/freyja_plot.failed.txt").exists() },
+                { assert new File("$outputDir/summary/freyja_plot_times.pdf").length() > 0 && !new File("$outputDir/summary/freyja_plot_times.failed.txt").exists() },
                 // coverage QC, consensus and the report (full e2e checks: tests/e2e.sh with tests/check_outputs.py)
                 { assert qc.NEG_CONTAM.qc_status == 'FAIL' && qc.NEG_CONTAM.qc_reasons == 'ntc_reads' },
                 { assert qc.LOWCOV_D.qc_status == 'FAIL' && qc.LOWCOV_D.qc_reasons.contains('low_coverage') },

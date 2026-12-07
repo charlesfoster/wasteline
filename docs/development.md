@@ -38,7 +38,6 @@ conf/
 tests/
   python/                     pytest unit tests for bin/ (about 90 tests, deliberately few)
   *.nf.test, *.snap           pipeline-level nf-test (one per mode plus an all-extras stub and one real docker run); each local module has one stub test in modules/local/<m>/tests
-  canary/                     upstream canary (is plain `freyja plot` still broken?)
   data/                       synthetic amplicon dataset (fastq, samplesheet, barcodes_test.csv, truth.json)
   data_capture/               synthetic probe-capture dataset (--protocol capture): fastq, samplesheet, truth.json
   fixtures/                   small fixtures for pytest and nf-test
@@ -113,7 +112,7 @@ The Freyja and most bioconda images are `linux/amd64` only: on Apple Silicon the
 
 ## The test layers
 
-Cheapest first. The CI jobs are listed in `.github/workflows/ci.yml`.
+Cheapest first. The CI jobs are described in [CI](#ci) below and defined in `.github/workflows/ci.yml`.
 
 **Keep the suite small.** It was cut back on purpose (2026-10-20: 1225 pytest tests, about 240 nf-test cases and a one-hour e2e became
 about 90, 54 and about 10 minutes). Add a test only for a behaviour that would otherwise break unnoticed: one happy-path test per
@@ -126,7 +125,6 @@ of documentation text.
 | pytest          | `pixi run pytest tests/python`                                                                                                | nothing        | all `bin/` scripts, report data/renderer, samplesheets, the bump/lock scripts, the typed-boolean-params consistency, "every Freyja pin agrees". About 90 tests, a few seconds.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | nf-test, stub   | `pixi run nf-test test --tag stub --profile test_stub,docker --ci --verbose`                                                  | Nextflow       | wiring and output layout of every module (one test each) and of every mode with `-stub` (no tool runs).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | nf-test, docker | `pixi run nf-test test --tag docker --profile=+docker --ci --verbose`                                                         | Docker         | one real run of the pipeline on the synthetic data (`--barcodes container`, offline); the real tool coverage is `tests/e2e.sh`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| canary          | `pixi run nf-test test --tag upstream_canary --profile=+docker --verbose`                                                     | Docker         | passes while plain `freyja plot` is still broken upstream; **fails when upstream is fixed** (then remove the workaround in `FREYJA_AGGREGATE_PLOT`, PLAN D6).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | end to end      | `tests/e2e.sh <scratch dir> [nextflow args]`                                                                                  | Docker         | `full` (with `--compare_barcodes container --freyja_boot --annotate_variants` and site aggregation) -> `demix --previous_results` with the lineage-group and site-aggregation inputs (demix files byte-identical to the full run's `.compare.demix`; previous dir untouched) -> one `low_confidence` demix run -> `aggregate` -> `report --results_dir --report_anonymize paths` (no path or user name leaks) -> `mixed` (probe-capture and amplicon samples in one samplesheet, per-sample `protocol` / `primer_scheme`), two fast bad-CSV aborts and a `reanalyse_runs.py` dry run + `--diff`, with `check_outputs.py` after each step. About 7 pipeline runs (the last, step 9, is a two-contig reference with a SARS-CoV-2 and a measles contig). |
 | output checks   | `python tests/check_outputs.py <outdir> --mode full\|demix\|aggregate\|report [--extras compare,boot,annotate] [--truth ...]` | Python >= 3.12 | tolerance-based checks of an output directory against `tests/data/truth.json` (lineage abundances within +-0.05, absent lineages below 0.05, QC flags, consensus status, negative-control handling, the extras' tables, report self-containment).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
@@ -141,8 +139,32 @@ Details worth knowing:
   Freyja version stamp in the snapshots by itself; any other snapshot change after a bump needs a human decision.
 - The synthetic data tests are deterministic: they pass `--barcodes tests/data/barcodes_test.csv` or
   `--barcodes container`, so they need no network. Only `--barcodes latest` needs one.
-- Samplesheet paths in `tests/data/samplesheet.csv` are relative to the repo root; the test profiles must be launched
-  from the repo root, or pass a samplesheet with absolute paths (what `e2e.sh` does with `sed`).
+- Relative paths in a samplesheet are resolved against the samplesheet's own directory, so a run does not depend on the
+  launch directory (CI guards this by running the stub profile from outside the repo; see [CI](#ci)).
+
+## CI
+
+All of it is in `.github/workflows/ci.yml` (plus `freyja-update.yml` and `sync-dev.yml`, below). Branch protection on `main`
+requires two checks:
+
+- `pre-commit`: the repo's pre-commit hooks, including the Nextflow lint hook.
+- `ci-required`: one stable name that aggregates `ruff`, `pytest`, `nf-core-lint`, `nf-test-stub`, `nf-test-docker` and
+  `container-lock`. A failed or cancelled job fails it. `nf-test-docker` only runs when a PR touches a Freyja pin, is a
+  Freyja bump or a `dev -> main` release PR (and always on pushes to `main`, weekly and manually); a skipped job counts as
+  passing.
+
+`nf-test-stub` also runs the `test_stub` profile once from outside the repository (`nextflow run "$GITHUB_WORKSPACE"
+-profile test_stub,docker -stub` with the working directory in `$RUNNER_TEMP`), so repo-relative paths cannot creep back in.
+`container-lock` runs `python bin/lock_containers.py --check` and is blocking: a changed container pin needs
+`--update` (see [container lock](#container-digest-lock)). `nf-core-lint` never uses `--release`.
+
+Informational only: `profiles` runs weekly and on manual dispatch, never on PRs, with `continue-on-error`. It mimics an offline
+HPC setup: install Apptainer, `nf-core pipelines download charlesfoster/wasteline` at the commit under test with Singularity
+images, then run the downloaded copy with `-profile test,singularity` from outside the repo and
+`NXF_SINGULARITY_CACHEDIR` pointing at the downloaded images. The weekly run also verifies the container digests against
+the registries (`--verify-digests`, non-blocking).
+
+To re-run the weekly checks by hand, for example before a release: `gh workflow run ci.yml --ref dev`.
 
 ## Regenerating the test data
 
@@ -227,11 +249,16 @@ pixi run pytest tests/python/test_bump_freyja.py
 pixi run nf-test test --tag docker --profile=+docker --ci   # the real tests on the new Freyja
 ```
 
-After a bump check the `upstream-canary` job: if it fails, a Freyja release fixed plain `freyja plot` and the workaround
-in `FREYJA_AGGREGATE_PLOT` (and the canary) should be removed (PLAN D6). Barcode **data** is not part of a bump: it is
-resolved per run with `--barcodes`.
+Barcode **data** is not part of a bump: it is resolved per run with `--barcodes`.
 
-The script appends its line under the **`### \`Dependencies\``** heading of the first `## ... unreleased/dev ...`section of`CHANGELOG.md`; keep that heading and a section whose title contains `Unreleased`or`dev`, or it creates them.
+The script appends its line under the `### Dependencies` heading of the first `## ...` section of `CHANGELOG.md` whose
+title contains `Unreleased` or `dev`; keep that heading and a section with such a title, or it creates them.
+
+Bumps merge to `main` first, so users running `-r main -latest` get them at once. After the merge,
+`.github/workflows/sync-dev.yml` merges `main` into `dev` (a clean merge is pushed directly; on conflicts it opens a PR
+from `sync/main-to-dev`, resolved locally as the PR explains). `.gitattributes` gives `CHANGELOG.md` the `union` merge
+driver, because the bot and `dev` both add lines under `## Unreleased`: both sides are kept instead of conflicting. This
+applies to local and runner merges such as `sync-dev.yml`, not to GitHub's web merges.
 
 ## Rebuilding the report renderer image
 
@@ -263,7 +290,8 @@ python bin/lock_containers.py --update                   # (re)write; unchanged 
 python bin/lock_containers.py --check --verify-digests   # re-resolve every digest against the registries (network)
 ```
 
-CI runs `--check` on every PR (non-blocking) and `--verify-digests` weekly. Change a container pin => run `--update`.
+CI runs `--check` on every PR (blocking: `container-lock` is part of `ci-required`) and `--verify-digests` weekly
+(non-blocking, as it queries the registries). Change a container pin => run `--update`.
 The lock covers digest pinning only; it has not been tested with Singularity. `run_info.json` records the
 images from the run itself (not by reading the lock file).
 
@@ -296,10 +324,22 @@ pixi run nf-core pipelines lint
 
 ## Branch flow
 
-`dev` is the working branch; `main` is the release branch. Open PRs against `dev`, and only `dev` (or `patch`) may PR into
-`main`; branch protection on `main` requires a PR whose `ci-required` and `pre-commit` checks pass. Do not commit or push unless you mean to. Freyja bump PRs target the
-default branch. Releases are made from `main` and bump `manifest.version`
-and the CHANGELOG date.
+`dev` is the working branch (not protected); `main` is the release branch. Open PRs against `dev`. Only `dev` (or `patch`)
+may PR into `main`, and `main` is protected: a PR is required and the checks `ci-required` and `pre-commit` must pass. Do
+not commit or push unless you mean to. Freyja bump PRs target `main` (see [Bumping Freyja](#bumping-freyja)).
+
+Release:
+
+1. On `dev`, bump `manifest.version` and the CHANGELOG date. If `README.md` changed, run
+   `pixi run nf-core pipelines lint --dir .` first and commit `ro-crate-metadata.json` if lint rewrote it (lint re-syncs the
+   RO-Crate description from the README).
+2. Optionally re-run the weekly checks: `gh workflow run ci.yml --ref dev`.
+3. Open a PR `dev -> main`. CI runs everything, including the real container tests. Merge it with a **merge commit**
+   (never squash, or `dev` and `main` diverge).
+4. Create the release: `gh release create vX.Y.Z --target main ...`.
+5. `sync-dev.yml` then merges `main` into `dev` (a fast-forward, as `dev` is only behind). Check that it ran
+   (`gh run list --workflow sync-dev.yml`) and that `dev` equals `main`; if it failed, merge by hand:
+   `git switch dev && git pull && git merge origin/main && git push`.
 
 ## Conventions
 
