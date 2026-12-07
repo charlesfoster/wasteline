@@ -54,4 +54,4 @@ def test_samplesheet_points_at_existing_fastqs():
     assert by_id["NEG_E"]["sample_type"] == "negative"
     for r in rows:
         for col in ("fastq_1", "fastq_2"):
-            assert (REPO / r[col]).stat().st_size > 0
+            assert (COMMITTED / r[col]).stat().st_size > 0

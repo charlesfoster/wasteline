@@ -1,0 +1,120 @@
+name: Sync main into dev
+# Keeps `dev` from drifting behind `main`. Freyja bump PRs (freyja-update.yml) land on `main` first, so
+# that `nextflow run charlesfoster/wasteline -r main -latest` users get them at once; this workflow then
+# merges `main` into `dev` after every push to `main`. It also replaces the manual "fast-forward dev to
+# main" step after a release (a dev -> main merge commit leaves dev merely behind main, so the merge here
+# is a fast-forward).
+# Clean merge: pushed straight to `dev`. Merge conflicts: `main` is pushed to `sync/main-to-dev` and a PR
+# into `dev` is opened that lists the conflicted files; resolve them locally (instructions in the PR).
+# Needs: Actions secret BOT_TOKEN (fine-grained token with Contents + Pull requests write on this repo).
+# `dev` is not protected, so the token can push to it directly.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: sync-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read # every write below uses secrets.BOT_TOKEN
+
+jobs:
+  sync:
+    name: sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HAS_BOT_TOKEN: ${{ secrets.BOT_TOKEN != '' }}
+    steps:
+      - name: BOT_TOKEN is set
+        run: |
+          if [ "$HAS_BOT_TOKEN" != "true" ]; then
+            echo "::error::the Actions secret BOT_TOKEN is not set, so main cannot be synced into dev. Merge by hand: git switch dev && git pull && git merge origin/main && git push"
+            exit 1
+          fi
+
+      # Credentials persist on purpose: the steps below push with this token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          fetch-depth: 0
+          token: ${{ secrets.BOT_TOKEN }}
+
+      - name: Merge main into dev
+        env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "dev already contains main: nothing to do"
+            # A leftover conflict-sync branch that dev now contains is stale: delete it (this closes its PR).
+            if git ls-remote --exit-code --heads origin sync/main-to-dev > /dev/null; then
+              git fetch origin sync/main-to-dev
+              if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+                echo "deleting the stale branch sync/main-to-dev"
+                git push origin --delete sync/main-to-dev
+              fi
+            fi
+            exit 0
+          fi
+
+          # Fast-forwards when dev is merely behind main (the release case); otherwise a merge commit.
+          if git merge --no-edit origin/main; then
+            # Pushing commits that change .github/workflows needs the token's "Workflows" permission.
+            if ! git push origin HEAD:dev; then
+              echo "::error::could not push the merge of main into dev (BOT_TOKEN lacks write access to dev, or it lacks the Workflows permission and main changed .github/workflows). Merge by hand: git switch dev && git pull && git merge origin/main && git push"
+              exit 1
+            fi
+            echo "merged main into dev"
+            exit 0
+          fi
+
+          # Merge conflicts.
+          conflicts=$(git diff --name-only --diff-filter=U)
+          git merge --abort
+          echo "::warning::merging main into dev conflicts; opened or updated the PR from sync/main-to-dev"
+          echo "Conflicted files:"
+          echo "$conflicts"
+          {
+            echo "## Sync main into dev: merge conflicts"
+            echo
+            echo "Conflicted files:"
+            echo
+            while IFS= read -r f; do echo "- \`$f\`"; done <<< "$conflicts"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          git push --force origin refs/remotes/origin/main:refs/heads/sync/main-to-dev
+
+          open=$(gh pr list --base dev --head sync/main-to-dev --state open --json number --jq 'length')
+          if [ "$open" != "0" ]; then
+            echo "a sync PR is already open"
+            exit 0
+          fi
+          body="$RUNNER_TEMP/pr-body.md"
+          {
+            echo "Merging \`main\` into \`dev\` conflicts in:"
+            echo
+            while IFS= read -r f; do echo "- \`$f\`"; done <<< "$conflicts"
+            echo
+            echo "Resolve locally (this PR itself is not mergeable cleanly):"
+            echo
+            echo '```bash'
+            echo "git switch dev && git pull && git merge origin/main"
+            echo "# fix the conflicts, then"
+            echo "git add <the files you fixed> && git commit"
+            echo "git push"
+            echo '```'
+            echo
+            echo "Once \`dev\` contains \`main\`, this PR shows as merged automatically."
+          } > "$body"
+          gh pr create --base dev --head sync/main-to-dev \
+            --title "Sync main into dev (merge conflicts)" \
+            --body-file "$body"

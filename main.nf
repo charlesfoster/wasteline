@@ -35,6 +35,8 @@ include { RESULTS_INPUT           } from './subworkflows/local/results_input'
 // This is why the pipeline requires Nextflow >= 26.04: the block only parses with the strict (v2)
 // parser, which is the default from 26.04. On 25.10 the old parser cannot read it, and with
 // NXF_SYNTAX_PARSER=v2 the converted values do not reach included scripts and config files.
+// Every other command-line value (numbers such as `--qc_min_depth 20`) is cast to its schema type by
+// nf-schema >= 2.7.2 (validateParameters' cast_cli_params, on by default with the strict parser).
 params {
     help_full                      : Boolean = false
     show_hidden                    : Boolean = false

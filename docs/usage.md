@@ -87,8 +87,9 @@ Rules common to all modes:
 - `protocol` and `primer_scheme` (optional, modes `full` and `demix`) set the library of one sample, so a run can mix
   amplicon and probe-capture libraries or several primer schemes ([below](#mixed-libraries-in-one-run-per-sample-protocol-and-primer_scheme)).
   Blank or absent means the run defaults (`--protocol`, `--primer_scheme`/`--primer_bed`).
-- Relative file paths are resolved against the **directory you launch Nextflow from**, not the samplesheet's location.
-  Use absolute paths (the default of `make_samplesheet.py`).
+- A relative file path is looked up in the **directory you launch Nextflow from** first and, if it does not exist there, next
+  to the samplesheet (relative to the samplesheet's own directory). Use absolute paths when in doubt (the default of
+  `make_samplesheet.py`).
 
 ### `--mode full`: reads
 
@@ -139,8 +140,8 @@ wrote 7 sample(s) to sheet_full.csv
 Options: `--suffix` (default `_L001_R1_001.fastq.gz`), `--negative-pattern` (default `NEG_|NC_`), `--exclude-pattern`
 (default `Undet`), `--metadata`, `--recursive`, `--relative`, `-o`. The script exits 1 and writes nothing if R2 is missing, if two
 files give the same ID, if an ID has characters outside `[A-Za-z0-9._-]`, or if the metadata is invalid. Full reference:
-[helper_scripts.md](helper_scripts.md). `--relative` writes paths relative to the **output file's** directory, which only
-works with the pipeline if you then launch Nextflow from that same directory.
+[helper_scripts.md](helper_scripts.md). `--relative` writes paths relative to the **output file's** directory, which the pipeline
+finds next to the samplesheet (or from the launch directory, if you launch from that same directory).
 
 `meta.csv` example (a sample with no row only produces a warning):
 
@@ -304,11 +305,11 @@ amplicon in column 1; lines on contigs that are not in the FASTA are dropped wit
 
 Three ways to give the pipeline a primer scheme that is not bundled (all are checked at start-up, before any work):
 
-| Route                                      | How                                                                                                                                    | Use it when                                     |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `--primer_bed my_scheme.bed`               | one BED for every amplicon sample of the run (overrides `--primer_scheme`)                                                             | one panel, used once                            |
-| a BED path in the samplesheet              | the `primer_scheme` cell of a sample is a path (contains a `/` or ends in `.bed`; relative to the launch directory)                    | several panels in one run                       |
-| `--primer_scheme_dir schemes/` plus a name | a directory of `<name>.bed` files; then `--primer_scheme <name>` (run default) and/or `<name>` in the samplesheet `primer_scheme` cell | a lab's own panels, re-used by name across runs |
+| Route                                      | How                                                                                                                                          | Use it when                                     |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `--primer_bed my_scheme.bed`               | one BED for every amplicon sample of the run (overrides `--primer_scheme`)                                                                   | one panel, used once                            |
+| a BED path in the samplesheet              | the `primer_scheme` cell of a sample is a path (contains a `/` or ends in `.bed`; relative to the launch directory, else to the samplesheet) | several panels in one run                       |
+| `--primer_scheme_dir schemes/` plus a name | a directory of `<name>.bed` files; then `--primer_scheme <name>` (run default) and/or `<name>` in the samplesheet `primer_scheme` cell       | a lab's own panels, re-used by name across runs |
 
 ```bash
 mkdir myschemes && cp my_panel_v2.bed myschemes/mypanel-v2.bed
@@ -407,7 +408,7 @@ have their duplicates marked (`--duplicates auto`) and have `NA` amplicon column
 respectively). A `primer_scheme` on a `capture` row (or under `--skip_primer_trimming`) is ignored; a sheet without the
 columns behaves exactly as before. An unknown protocol or scheme name, or a missing BED file, stops the run at start-up
 naming the sample (`bin/check_samplesheet.py` finds the same mistakes beforehand); every BED is checked against the
-reference contig. Relative BED paths follow the same rule as the FASTQ paths (relative to the launch directory).
+reference contig. Relative BED paths in the samplesheet follow the same rule as the FASTQ paths (launch directory first, then next to the samplesheet).
 
 The report header then shows `mixed (N capture, M amplicon; ...)`, the amplicon section lists the amplicon samples only,
 and `pipeline_info/run_info.json` records `protocol: mixed` plus a `sample_libraries` entry per sample.
@@ -901,19 +902,16 @@ traceback as its reason (the run still completes).
 
 `--freyja_plot_mincov` is the minimum genome coverage a sample needs to appear in `freyja_plot.pdf` (`freyja plot --mincov`), and is also the coverage filter of the time series, the growth rates and the dashboard. It is **not set by default, which means "follow the pipeline"**: the plot shows every sample that was demixed and is meant to be analysed. That is `--min_genome_coverage_for_demix` (50), or, with `--include_low_confidence true`, the floor `--demix_floor_coverage` (25; 0 when the low-confidence band is off). So lowering the demix threshold (for example `--min_genome_coverage_for_demix 30`) no longer leaves samples out of the plot. An explicit `--freyja_plot_mincov N` always wins, and the value in effect is recorded in `pipeline_info/run_info.json`. Before this change the default was a fixed 60, which hid samples between 50 and 60 % coverage (and, with a lowered threshold, everything below 60 %); to restore that, pass `--freyja_plot_mincov 60`. Freyja keeps a sample only when its coverage is strictly above the value.
 
-`freyja plot` is broken in Freyja 2.0.3 to 2.0.5 containers (a pandas 3 `TypeError`). The pipeline tries the plain
-command, retries with a documented workaround, and, if no PDF results, writes `freyja_plot.failed.txt` (and
-`freyja_plot_times.failed.txt`) with the reason and **continues**. The report draws its own abundance plots and does not
-depend on the PDFs. In a normal run the workaround succeeds; the failure note also appears when no sample exceeds
-`--freyja_plot_mincov`:
+`freyja plot` exits 0 without writing a PDF when no sample exceeds `--freyja_plot_mincov`. If no PDF results, the pipeline
+writes `freyja_plot.failed.txt` (and `freyja_plot_times.failed.txt`) with the reason and **continues**. The report draws its
+own abundance plots and does not depend on the PDFs. Example note:
 
 ```
-freyja plot produced no PDF (plain attempt and infer_string workaround both failed).
---- attempt 1 (freyja plot), last lines ---
+freyja plot produced no PDF.
+A common cause is that no sample passes --mincov; see the log below.
+--- freyja plot, last lines ---
 ERROR: No samples matching coverage requirements, so no plot will be generated. Try changing --mincov threshold.
 ```
-
-The workaround is a stopgap that will be removed once Freyja fixes the upstream bug.
 
 ### Plot colours and lineage groups: `--freyja_plot_config`
 
@@ -1514,7 +1512,7 @@ apptainer, podman and conda profiles remain unverified.
 | `conda`, `mamba`           | Conda/mamba environments (`environment.yml` per module). Verified with mamba on macOS (Intel builds via CONDA_SUBDIR=osx-64); never plain conda.                                                          |
 | `locked`                   | Use with an engine profile (`-profile docker,locked`): pin every process to an immutable image digest (`conf/containers.lock.config`, generated by `bin/lock_containers.py`). No effect with conda/mamba. |
 | `emulate_amd64`            | Force `--platform=linux/amd64` on Docker on any host.                                                                                                                                                     |
-| `test`                     | Tiny synthetic dataset from `tests/data` and `--barcodes container`; offline. Launch from the repository root.                                                                                            |
+| `test`                     | Tiny synthetic dataset from `tests/data` and `--barcodes container`; offline.                                                                                                                             |
 | `test_stub`                | Same inputs with `--barcodes latest` for `-stub-run` wiring checks (no download happens in a stub run).                                                                                                   |
 | `test_full`                | Placeholder: the `test` data with `--barcodes latest`.                                                                                                                                                    |
 | `debug`                    | Keeps work files and dumps task hashes.                                                                                                                                                                   |

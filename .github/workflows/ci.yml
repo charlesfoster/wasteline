@@ -1,18 +1,21 @@
 name: CI
-# Pipeline CI. Required status checks: `ci-required` and `pre-commit`, both defined in this workflow
-# (`nf-core-lint` is not required). Everything else here is informational.
+# Pipeline CI. Branch protection on main requires two status checks, both defined in this workflow:
+#   pre-commit    the repo's pre-commit hooks
+#   ci-required   aggregates ruff, pytest, nf-core-lint, nf-test-stub, nf-test-docker, container-lock and version
+#                 (nf-test-docker is skipped, which counts as passing, unless a Freyja pin changed;
+#                 version only runs on PRs into main and is skipped, which counts as passing, elsewhere)
+# Informational only (never block a merge): `changes` (plumbing) and `profiles` (weekly/manual, not on PRs).
 #
 # Test tag conventions (nf-test):
 #   stub            tests run with -stub (fast, required); the Docker engine is still needed for tool versions
 #   docker          real tests that run containers (required on Freyja-pin PRs, dev -> main PRs and on main)
-#   upstream_canary non-blocking upstream canaries (tests/canary/)
 on:
   pull_request:
   push:
     branches:
       - main
   schedule:
-    - cron: "23 4 * * 1" # weekly: full run incl. canary and digest verification
+    - cron: "23 4 * * 1" # weekly: full run incl. digest verification and the `profiles` job
   workflow_dispatch:
 
 concurrency:
@@ -104,8 +107,8 @@ jobs:
       # includes the invariant that every Freyja pin agrees (tests/python/test_bump_freyja.py)
       - run: pixi run pytest tests/python
 
-  # The nf-core linter, never in --release mode: the repo has no dev -> main flow, so --release
-  # (which rejects a `dev` version) would fail every PR to main.
+  # The nf-core linter (required: it is in ci-required's needs). Never in --release mode: that applies
+  # release-only rules meant for nf-core's own release process, not for every PR.
   nf-core-lint:
     name: nf-core-lint
     runs-on: ubuntu-latest
@@ -156,6 +159,14 @@ jobs:
       - name: Run stub tests
         run: nf-test test --tag stub --profile test_stub,docker --ci --verbose
 
+      # The pipeline must not depend on the launch directory: run it from outside the repository so
+      # repo-relative samplesheet paths cannot regress.
+      - name: Run the stub profile from outside the repository
+        working-directory: ${{ runner.temp }}
+        run: |
+          nextflow run "$GITHUB_WORKSPACE" -profile test_stub,docker -stub \
+            --outdir "$RUNNER_TEMP/outside/results" -w "$RUNNER_TEMP/outside/work"
+
   nf-test-docker:
     name: nf-test-docker (Nextflow ${{ matrix.nxf }})
     needs: [changes]
@@ -201,13 +212,15 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
-  # Non-blocking: is plain `freyja plot` still broken upstream (PLAN D6)? Fails when upstream is fixed.
-  upstream-canary:
-    name: upstream-canary
-    needs: [changes]
-    if: needs.changes.outputs.freyja == 'true'
+  # Weekly/manual only, informational: the typical offline-HPC route. Download the pipeline plus its
+  # Singularity images with nf-core tools, then run the downloaded copy with `-profile test,singularity`
+  # from outside the repository. Needs a few GB of disk for the images (disk usage is printed).
+  profiles:
+    name: profiles (download + singularity)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     continue-on-error: true
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -215,18 +228,54 @@ jobs:
       - uses: nf-core/setup-nextflow@893c28b667aedeba26e37f296d260ccc5bc4d914 # v3.0.1
         with:
           version: "26.04.6"
-      - uses: nf-core/setup-nf-test@4069fbbaabe94c08faba4ad261bfa88225ba133f # v2.1.0
+      - uses: prefix-dev/setup-pixi@d3f436a425481402e6a95a1d1fc10331c708cd9e # v0.10.2
         with:
-          version: ${{ env.NFT_VER }}
-          install-pdiff: true
-      - run: nf-test test --tag upstream_canary --profile=+docker --ci --verbose
+          pixi-version: ${{ env.PIXI_VER }}
+          locked: true
+          cache: true
+      - uses: eWaterCycle/setup-apptainer@95b5c781df5f72fd2271cc3cff06904a09d2a087 # v3.0.0
 
-  # Non-blocking: conf/containers.lock.config must match the container pins. A Freyja bump PR runs
-  # `--update` itself; elsewhere a failure here means someone changed a pin without re-locking.
+      - name: Set paths
+        run: |
+          echo "DL_DIR=$RUNNER_TEMP/download" >> "$GITHUB_ENV"
+
+      # Nextflow's `singularity` profile calls the `singularity` binary; Apptainer may only ship `apptainer`.
+      - name: Make `singularity` available
+        run: |
+          apptainer --version
+          command -v singularity || sudo ln -s "$(command -v apptainer)" /usr/local/bin/singularity
+          singularity --version
+
+      # Downloads the pinned commit from GitHub (not the checkout), as an HPC user would. Without a release
+      # tag the copy lands in $DL_DIR/<revision>/ and the images in $DL_DIR/singularity-images/.
+      - name: Download the pipeline and its Singularity images
+        env:
+          GITHUB_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          pixi run nf-core pipelines download charlesfoster/wasteline \
+            --revision "$GITHUB_SHA" \
+            --container-system singularity \
+            --compress none \
+            --download-configuration no \
+            --outdir "$DL_DIR" \
+            --force
+          ls -la "$DL_DIR" "$DL_DIR/singularity-images"
+          df -h "$DL_DIR"
+
+      - name: Run the downloaded pipeline (test, singularity) from outside the repository
+        working-directory: ${{ runner.temp }}
+        run: |
+          # set only now: with a cache dir set during the download, nf-core would ask how to use it
+          export NXF_SINGULARITY_CACHEDIR="$DL_DIR/singularity-images"
+          nextflow run "$DL_DIR/$GITHUB_SHA" -profile test,singularity \
+            --outdir "$RUNNER_TEMP/profiles/results" -w "$RUNNER_TEMP/profiles/work"
+
+  # Required (in ci-required): conf/containers.lock.config must match the container pins. A Freyja bump
+  # PR runs `--update` itself; elsewhere a failure here means someone changed a pin without re-locking.
+  # Only the weekly registry check below is non-blocking, as it depends on the registries being reachable.
   container-lock:
     name: container-lock
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -238,13 +287,31 @@ jobs:
         run: python bin/lock_containers.py --check
       - name: Digests still match the registries (weekly)
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true # queries the registries; informational
         run: python bin/lock_containers.py --check --verify-digests
 
-  # One stable name for branch protection. A skipped nf-test-docker counts as passing.
+  # Required (in ci-required), PRs into main only: every merge into main is a release (release.yml tags
+  # it), so the PR must carry a version that is new and has a CHANGELOG section. Skipped elsewhere.
+  version:
+    name: version
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the release tags are needed
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: New version, CHANGELOG section, no tag yet
+        run: python bin/pipeline_version.py --check-release
+
+  # One stable name for branch protection. Skipped jobs (nf-test-docker, version) count as passing.
   ci-required:
     name: ci-required
     if: always()
-    needs: [ruff, pytest, nf-core-lint, nf-test-stub, nf-test-docker]
+    needs: [ruff, pytest, nf-core-lint, nf-test-stub, nf-test-docker, container-lock, version]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs passed

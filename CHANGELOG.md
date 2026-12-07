@@ -5,6 +5,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## v0.3.0 - 2026-12-07
+
+### `Changed`
+
+- Relative paths in a samplesheet are now looked up in the launch directory first and, failing that, next to the samplesheet
+  itself (for `full`, `demix` and `aggregate` sheets, including a `primer_scheme` BED cell). The bundled test sheet uses
+  sheet-relative paths, so `-profile test` / `test_stub` now work from a pulled or downloaded copy, not only from inside a clone.
+- Numeric command-line parameters (for example `--qc_min_depth 20`) are cast to their schema types (nf-schema 2.7.3); boolean
+  flags already worked.
+- `freyja plot` runs once, without the pandas workaround (PLAN D6): Freyja 2.0.8 fixed it. When it still produces no PDF (for
+  example no sample passes `--mincov`) `freyja_plot.failed.txt` says why, as before; its text changed.
+
+### `Dependencies`
+
+- nf-schema `2.6.1` -> `2.7.3`.
+
+### `Developer`
+
+- `sync-dev.yml` merges `main` into `dev` after every push to `main` (Freyja bumps, releases); on conflicts it opens a
+  `sync/main-to-dev` PR. `CHANGELOG.md` uses git's union merge driver.
+- CI: the `container-lock` check is now required; the upstream canary job and `tests/canary/` are removed; the stub test profile
+  also runs from outside the repository; a weekly/manual `profiles` job downloads the pipeline with `nf-core pipelines download`
+  and runs it with Singularity (Apptainer).
+- Stub snapshots no longer record tool versions (the real-container test still does).
+- Every merge into `main` is a release, so the pipeline version always matches a tag: a required `version` check on PRs into
+  `main` demands a new version and a CHANGELOG section for it, and `release.yml` then creates the `vX.Y.Z` tag and GitHub
+  release. `bin/pipeline_version.py --release patch|minor|major` sets the version (`nextflow.config`, `.nf-core.yml`,
+  `ro-crate-metadata.json`) and turns the Unreleased section into the release section. Each automatic Freyja bump is now a
+  patch release, so users who pin a tag (`-r vX.Y.Z`) can move to a release with the new Freyja.
+
 ## v0.2.0 - 2026-12-03
 
 ### `Added`

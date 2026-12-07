@@ -485,10 +485,12 @@ def generate(
     reference: Path = DEFAULT_REFERENCE,
     barcodes: Path = DEFAULT_BARCODES,
     primer_dir: Path = DEFAULT_PRIMER_DIR,
-    path_prefix: str = "tests/data",
+    path_prefix: str = "",
     log=lambda msg: print(msg, file=sys.stderr),
 ) -> dict:
     out = Path(out)
+    # default: paths relative to the samplesheet's own directory (the pipeline resolves them there)
+    prefix = f"{path_prefix}/" if path_prefix else ""
     (out / "fastq").mkdir(parents=True, exist_ok=True)
     ref = read_fasta(reference)
     bed = primer_dir / f"{primer_scheme}.bed"
@@ -522,8 +524,8 @@ def generate(
         sheet_rows.append(
             {
                 "sample": s["id"],
-                "fastq_1": f"{path_prefix}/fastq/{s['id']}_R1.fastq.gz",
-                "fastq_2": f"{path_prefix}/fastq/{s['id']}_R2.fastq.gz",
+                "fastq_1": f"{prefix}fastq/{s['id']}_R1.fastq.gz",
+                "fastq_2": f"{prefix}fastq/{s['id']}_R2.fastq.gz",
                 "sample_type": s["sample_type"],
                 "collection_date": s["date"],
                 "site": s["site"],
@@ -807,7 +809,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--barcodes", type=Path, default=DEFAULT_BARCODES, help="small Freyja barcodes .csv (input)"
     )
-    ap.add_argument("--path-prefix", default=None, help="prefix for FASTQ paths in samplesheet.csv")
+    ap.add_argument(
+        "--path-prefix",
+        default=None,
+        help="prefix for FASTQ paths in samplesheet.csv (default: none for amplicon, i.e. paths relative to the sheet; tests/data_capture for capture)",
+    )
     ap.add_argument(
         "--extract-barcodes",
         type=Path,
@@ -839,7 +845,7 @@ def main(argv: list[str] | None = None) -> int:
         primer_scheme=args.primer_scheme,
         reference=args.reference,
         barcodes=args.barcodes,
-        path_prefix=args.path_prefix or "tests/data",
+        path_prefix=args.path_prefix or "",
     )
     return 0
 

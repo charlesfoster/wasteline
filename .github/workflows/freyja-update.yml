@@ -4,6 +4,10 @@ name: Freyja update
 # container digest lock (bin/lock_containers.py). Same-major bumps get auto-merge enabled and merge
 # only after the required checks pass; a new MAJOR version stays open with the `needs-review` label.
 # Needs: Actions secret BOT_TOKEN (fine-grained token), "Allow auto-merge", branch protection on main.
+# Every bump is a patch release (every merge into main is): the job also runs
+# `bin/pipeline_version.py --release patch`, which bumps the version files and turns the CHANGELOG
+# Unreleased section into `## v<new version>`. On merge, release.yml tags and publishes it and sync-dev.yml
+# merges main into dev.
 on:
   schedule:
     - cron: "17 5 * * *"
@@ -83,6 +87,15 @@ jobs:
           LATEST: ${{ steps.check.outputs.latest }}
         run: python bin/bump_freyja.py --apply --tag "$LATEST"
 
+      # Every merge into main is a release: the bump is a patch release (new version + CHANGELOG section).
+      - name: Cut a patch release
+        id: release
+        if: steps.check.outputs.update == 'true'
+        run: |
+          version=$(python bin/pipeline_version.py --release patch)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Patch release v$version" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Refresh the container digest lock
         if: steps.check.outputs.update == 'true'
         run: python bin/lock_containers.py --update
@@ -92,6 +105,7 @@ jobs:
         run: |
           python bin/bump_freyja.py --require-consistent
           python bin/lock_containers.py --check
+          python bin/pipeline_version.py --check-consistent
 
       - name: Make sure the labels exist
         if: steps.check.outputs.update == 'true'
@@ -113,8 +127,8 @@ jobs:
           delete-branch: true
           author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
           committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
-          commit-message: "Bump Freyja ${{ steps.check.outputs.pinned_version }} -> ${{ steps.check.outputs.version }}"
-          title: "Bump Freyja ${{ steps.check.outputs.pinned_version }} -> ${{ steps.check.outputs.version }}${{ steps.check.outputs.major == 'true' && ' (MAJOR)' || '' }}"
+          commit-message: "Bump Freyja ${{ steps.check.outputs.pinned_version }} -> ${{ steps.check.outputs.version }} (v${{ steps.release.outputs.version }})"
+          title: "Bump Freyja ${{ steps.check.outputs.pinned_version }} -> ${{ steps.check.outputs.version }} (v${{ steps.release.outputs.version }})${{ steps.check.outputs.major == 'true' && ' (MAJOR)' || '' }}"
           labels: ${{ steps.check.outputs.major == 'true' && 'dependencies,needs-review' || 'dependencies' }}
           body: |
             Automated by `.github/workflows/freyja-update.yml`.
@@ -129,6 +143,9 @@ jobs:
             `conf/containers.lock.config` with `bin/lock_containers.py --update`, and added a
             CHANGELOG line. Verified before opening: the version exists on quay.io, bioconda and the
             Galaxy singularity depot.
+
+            Merging this releases v${{ steps.release.outputs.version }}: `release.yml` tags it and publishes the
+            GitHub release; `sync-dev.yml` merges it into `dev`.
 
             ${{ steps.check.outputs.major == 'true' && '**Major version bump: auto-merge is NOT enabled. Review the Freyja release notes (CLI/output changes, barcode format) and the required checks, then merge by hand.**' || 'Same-major bump: auto-merge (squash) is enabled and fires only once every required check passes.' }}
 

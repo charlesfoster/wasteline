@@ -4,6 +4,7 @@ nf_core_version: 4.1.0
 
 lint:
   files_unchanged:
+    - .gitattributes # adds `CHANGELOG.md merge=union` for sync-dev.yml
     - CODE_OF_CONDUCT.md
     - assets/nf-core-wasteline_logo_light.png
     - docs/images/nf-core-wasteline_logo_light.png
@@ -52,7 +53,7 @@ template:
   description: Wastewater SARS-CoV-2 lineage abundance pipeline (Illumina amplicon,
     Freyja)
   author: Charles Foster
-  version: 0.2.0
+  version: 0.3.0
   force: true
   skip_features:
     - nf_core_configs

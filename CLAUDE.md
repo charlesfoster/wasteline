@@ -45,14 +45,27 @@ Docker Desktop must be running for container tests.
   ivar may append `.tsv` to the prefix; do not assume the output name, verify it.
 - `freyja aggregate` takes a directory **with trailing slash** and labels samples by the variants filename recorded in
   the demix file (e.g. `S1.variants.tsv`); strip that suffix afterwards in our own code (`clean_aggregate_labels.py`).
-- `freyja plot` is broken in Freyja 2.0.3-2.0.5 containers (pandas 3 `TypeError`, exits 0 with no PDF). See PLAN D6 for
-  the workaround and the "write a failure marker" fallback.
+- `freyja plot` exits 0 without a PDF when no sample passes `--mincov`, so success means "a PDF exists"; otherwise
+  `FREYJA_AGGREGATE_PLOT` writes `freyja_plot.failed.txt`. (Freyja 2.0.3-2.0.6 were broken outright, pandas 3 `TypeError`; fixed
+  in 2.0.8, and the PLAN D6 workaround and canary were removed.)
 - Containers are `linux/amd64` only; Apple Silicon needs `--platform linux/amd64` (handled in a profile, not by hand).
 - The Snakemake pipeline used `freyja variants --varthresh 0.25`, discarding low-frequency variants. Freyja's default is
   0.0 and that is our default. Do not "restore parity" here.
-- Nextflow >= 26.04's strict (v2) parser passes CLI booleans as strings (`--x`, `--x=false`) and nf-schema rejects them;
-  `-params-file` works, as does `NXF_SYNTAX_PARSER=v1`. Named entries (`-entry`) are rejected too: dispatch is `--mode` only.
-- `nf-test test --profile docker,test` (not `docker` alone, until resource defaults are fixed).
+- Nextflow >= 26.04's strict (v2) parser passes CLI values as strings. Booleans are converted by the typed `params` block
+  in `main.nf` (keep it in sync with nextflow.config; `tests/python/test_boolean_params.py` checks), everything else by
+  nf-schema >= 2.7.2 (`cast_cli_params`). Do not downgrade nf-schema below 2.7.2. `NXF_SYNTAX_PARSER=v1` no longer works
+  (the params block is v2-only). Named entries (`-entry`) are rejected too: dispatch is `--mode` only.
+- Relative path cells in a samplesheet are looked up in the launch directory first, then next to the samplesheet
+  (`resolveSamplesheetPaths`); the bundled test sheet uses sheet-relative paths so the test profiles run from anywhere.
+- `nf-test test --profile docker,test` (not `docker` alone, until resource defaults are fixed). Stub tests need Docker too
+  (`nf-test test --tag stub --profile test_stub,docker`): their tool-version `eval`s run inside the containers.
+- GitHub: `main` is protected (PR required; required checks `ci-required` and `pre-commit`). Every merge into `main` is a
+  release: the `version` check requires a new `manifest.version` plus a `## vX.Y.Z` CHANGELOG section, and `release.yml`
+  then creates tag `vX.Y.Z` and the GitHub release. To release: on dev `python bin/pipeline_version.py --release minor`
+  (or patch/major/X.Y.Z), commit, PR `dev -> main`, merge with a merge commit (never squash). Freyja bumps are patch
+  releases on `main` (bot PR, auto-merge); `sync-dev.yml` then merges `main` into `dev` (or opens a `sync/main-to-dev` PR on
+  conflicts). `dev` carries the same version as `main` (no `dev` suffix). CI is deliberately lean: `ci.yml`,
+  `freyja-update.yml`, `sync-dev.yml`, `release.yml` only.
 - On macOS use `-profile docker`. `-profile mamba` also works there (verified end to end, outputs byte-identical to docker): use mamba, never
   plain conda, with `CONDA_SUBDIR=osx-64` (most bioconda packages have no arm64 build) and `NXF_CONDA_CACHEDIR` in a scratch directory.
 - Do not commit or push unless the user asks.
