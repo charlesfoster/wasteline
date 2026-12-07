@@ -75,7 +75,7 @@ def read_nextflow_config(root: Path) -> str:
     text = (root / NEXTFLOW_CONFIG).read_text(encoding="utf-8")
     block = MANIFEST_BLOCK.search(text)
     if not block:
-        raise VersionError(f"{NEXTFLOW_CONFIG}: no manifest {{ ... }} block")
+        raise VersionError(f"{NEXTFLOW_CONFIG}: no manifest block")
     found = MANIFEST_VERSION.search(block.group(0))
     if not found:
         raise VersionError(f"{NEXTFLOW_CONFIG}: no `version = '...'` in the manifest block")
